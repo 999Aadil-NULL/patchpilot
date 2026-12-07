@@ -1,0 +1,318 @@
+{
+ "seed": 1337,
+ "filter": {
+  "repos": [
+   "django/django",
+   "pallets/flask",
+   "psf/requests",
+   "pytest-dev/pytest",
+   "sympy/sympy"
+  ],
+  "gold_files": 1,
+  "max_changed_lines_exclusive": 15
+ },
+ "excluded": [
+  "psf__requests-2317"
+ ],
+ "ids": [
+  "django__django-11099",
+  "sympy__sympy-12481",
+  "pytest-dev__pytest-7432",
+  "django__django-13551",
+  "django__django-12184",
+  "django__django-14016",
+  "sympy__sympy-18698",
+  "sympy__sympy-12171",
+  "sympy__sympy-12236",
+  "pytest-dev__pytest-7220",
+  "pytest-dev__pytest-11148",
+  "pallets__flask-4992",
+  "sympy__sympy-21612",
+  "pytest-dev__pytest-6116",
+  "django__django-14155",
+  "django__django-11001",
+  "sympy__sympy-15345",
+  "sympy__sympy-15011",
+  "django__django-16408",
+  "pytest-dev__pytest-9359"
+ ],
+ "instances": [
+  {
+   "instance_id": "django__django-11099",
+   "repo": "django/django",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "3/3",
+    "gold_p2p": "19/19",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "sympy__sympy-12481",
+   "repo": "sympy/sympy",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "7/7",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "pytest-dev__pytest-7432",
+   "repo": "pytest-dev/pytest",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "77/77",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "django__django-13551",
+   "repo": "django/django",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "2/2",
+    "gold_p2p": "56/56",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "django__django-12184",
+   "repo": "django/django",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "25/25",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "django__django-14016",
+   "repo": "django/django",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "2/2",
+    "gold_p2p": "13/13",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "sympy__sympy-18698",
+   "repo": "sympy/sympy",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "147/147",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "sympy__sympy-12171",
+   "repo": "sympy/sympy",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "8/8",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "sympy__sympy-12236",
+   "repo": "sympy/sympy",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "133/133",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "pytest-dev__pytest-7220",
+   "repo": "pytest-dev/pytest",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "11/11",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "pytest-dev__pytest-11148",
+   "repo": "pytest-dev/pytest",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "2/2",
+    "gold_p2p": "129/129",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "pallets__flask-4992",
+   "repo": "pallets/flask",
+   "source": "qwen-v1",
+   "gold_check": {
+    "gold_resolved": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "18/18",
+    "passed": true,
+    "note": "from results/oracle_gold_check.json (v1); empty-patch check not re-run"
+   }
+  },
+  {
+   "instance_id": "sympy__sympy-21612",
+   "repo": "sympy/sympy",
+   "source": "seed-1337",
+   "gold_check": {
+    "gold_resolved": true,
+    "empty_resolved": false,
+    "passed": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "98/98",
+    "empty_f2p": "0/1",
+    "seconds": 46,
+    "note": ""
+   }
+  },
+  {
+   "instance_id": "pytest-dev__pytest-6116",
+   "repo": "pytest-dev/pytest",
+   "source": "seed-1337",
+   "gold_check": {
+    "gold_resolved": true,
+    "empty_resolved": false,
+    "passed": true,
+    "gold_f2p": "2/2",
+    "gold_p2p": "69/69",
+    "empty_f2p": "0/2",
+    "seconds": 126,
+    "note": ""
+   }
+  },
+  {
+   "instance_id": "django__django-14155",
+   "repo": "django/django",
+   "source": "seed-1337",
+   "gold_check": {
+    "gold_resolved": true,
+    "empty_resolved": false,
+    "passed": true,
+    "gold_f2p": "3/3",
+    "gold_p2p": "89/89",
+    "empty_f2p": "0/3",
+    "seconds": 49,
+    "note": ""
+   }
+  },
+  {
+   "instance_id": "django__django-11001",
+   "repo": "django/django",
+   "source": "seed-1337",
+   "gold_check": {
+    "gold_resolved": true,
+    "empty_resolved": false,
+    "passed": true,
+    "gold_f2p": "2/2",
+    "gold_p2p": "118/118",
+    "empty_f2p": "0/2",
+    "seconds": 44,
+    "note": ""
+   }
+  },
+  {
+   "instance_id": "sympy__sympy-15345",
+   "repo": "sympy/sympy",
+   "source": "seed-1337",
+   "gold_check": {
+    "gold_resolved": true,
+    "empty_resolved": false,
+    "passed": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "8/8",
+    "empty_f2p": "0/1",
+    "seconds": 32,
+    "note": ""
+   }
+  },
+  {
+   "instance_id": "sympy__sympy-15011",
+   "repo": "sympy/sympy",
+   "source": "seed-1337",
+   "gold_check": {
+    "gold_resolved": true,
+    "empty_resolved": false,
+    "passed": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "53/53",
+    "empty_f2p": "0/1",
+    "seconds": 32,
+    "note": ""
+   }
+  },
+  {
+   "instance_id": "django__django-16408",
+   "repo": "django/django",
+   "source": "seed-1337",
+   "gold_check": {
+    "gold_resolved": true,
+    "empty_resolved": false,
+    "passed": true,
+    "gold_f2p": "2/2",
+    "gold_p2p": "18/18",
+    "empty_f2p": "0/2",
+    "seconds": 181,
+    "note": ""
+   }
+  },
+  {
+   "instance_id": "pytest-dev__pytest-9359",
+   "repo": "pytest-dev/pytest",
+   "source": "seed-1337",
+   "gold_check": {
+    "gold_resolved": true,
+    "empty_resolved": false,
+    "passed": true,
+    "gold_f2p": "1/1",
+    "gold_p2p": "54/54",
+    "empty_f2p": "0/1",
+    "seconds": 119,
+    "note": ""
+   }
+  }
+ ],
+ "rejected_draws": [
+  {
+   "instance_id": "psf__requests-1963",
+   "gold_resolved": false,
+   "empty_resolved": false,
+   "passed": false,
+   "gold_f2p": "7/7",
+   "gold_p2p": "110/112",
+   "empty_f2p": "0/7",
+   "seconds": 102,
+   "note": "le\nFAILED test_requests.py::RequestsTestCase::test_pyopenssl_redirect - requests...\nFAILED test_requests.py::TestTimeout::test_stream_timeout - requests.exceptio...\n================== 4 failed, 117 passed, 3 warnings in 50.77s ==================\n+ SWEBENCH_TEST_EXIT_CODE=1\n+ : '\n[eval runtime 53.5s]"
+  }
+ ]
+}
