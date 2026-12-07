@@ -100,3 +100,42 @@ class RunState(BaseModel):
     def regression_only(self) -> bool:
         """True when no valid repro backs the verdict. Runs saved before this field existed have no mode set."""
         return self.verification_mode == "regression_only" or not self.repro_script
+
+
+# ------------------------------------------------------------------ Phase 3
+class Candidate(BaseModel):
+    """One sampled patch in a candidate pool, with agent-visible check results only."""
+    index: int
+    sample_idx: int
+    temperature: float
+    applied: bool                          # edits parsed and applied cleanly, diff non-empty
+    lint_ok: Optional[bool] = None         # None when lint did not run (not applied)
+    repro_pass: Optional[bool] = None      # None when repro did not run
+    regression_ok: Optional[bool] = None   # None when regression did not run
+    new_failures: Optional[int] = None
+    regression_files: list[str] = []
+    apply_errors: list[str] = []
+    diff_path: str = ""                    # relative to the pool instance dir
+    diff_lines: int = 0                    # changed lines (+/-), headers excluded
+    diff_hash: str = ""                    # sha256 of select.normalize_diff(diff); "" when empty
+    seconds: float = 0.0
+
+
+class CandidatePool(BaseModel):
+    """runs/pool/<tag>/<instance>/pool.json — written last, so its presence means the instance is done."""
+    instance_id: str
+    tag: str
+    k: int
+    candidates: list[Candidate] = []
+    repro_valid: bool = False
+    verification_mode: Literal["repro+regression", "regression_only"] = "regression_only"
+    candidate_files: list[str] = []
+    edit_locations: list[str] = []
+    tokens_in: int = 0                     # uncached tokens only
+    tokens_out: int = 0
+    llm_calls: int = 0
+    llm_cached_calls: int = 0
+    setup_s: float = 0.0                   # plan + localize + repro + focus
+    wall_s: float = 0.0
+    run_config: dict = {}
+    error: str = ""                        # set when the pipeline failed before/while generating

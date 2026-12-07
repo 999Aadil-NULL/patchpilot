@@ -146,7 +146,8 @@ class Orchestrator:
                  tokens_in=self.state.tokens_in, tokens_out=self.state.tokens_out)
         return self.state
 
-    def _run(self) -> None:
+    def _prepare(self) -> Plan:
+        """Sandbox, PLAN, LOCALIZE, REPRODUCE and edit-scope narrowing. Sets context_text and patch_context."""
         # sandbox + host repo copy
         self._stage("planning")
         self.ev("start")
@@ -187,6 +188,10 @@ class Orchestrator:
             self.ev("start")
             self._focus(plan)
             self.ev("end")
+        return plan
+
+    def _run(self) -> None:
+        plan = self._prepare()
 
         # PATCH / VERIFY loop
         verified: Attempt | None = None
@@ -395,13 +400,15 @@ class Orchestrator:
         self.ev("end", attempt=n)
         return att
 
-    def _candidate(self, i: int, n: int, messages: list[dict]) -> tuple[Attempt, dict]:
+    def _candidate(self, i: int, n: int, messages: list[dict],
+                   temperature: float | None = None) -> tuple[Attempt, dict]:
         """Generate one candidate on a fresh tree and check it. Regression runs only if repro did not fail."""
         assert self.sb is not None
         self._stage("patching")
         self.sb.reset()
         att = Attempt(n=n)
-        temperature = 0.2 if i == 0 else 0.7
+        if temperature is None:
+            temperature = 0.2 if i == 0 else 0.7
         text = llm.complete("coder", messages, temperature=temperature, max_tokens=8192, sample_idx=i)
         self._apply(text, att)
         applied = not att.apply_errors
