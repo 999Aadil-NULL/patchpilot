@@ -1,0 +1,73 @@
+[1/20] django__django-11099: done already  applied 3/8  repro_pass 0  regression_ok 0  unique 3  repro valid  setup 120s  wall 396s  tokens 15,516
+django__django-11099: graded already
+[2/20] sympy__sympy-12481: done already  applied 6/8  repro_pass 0  regression_ok 0  unique 6  repro valid  setup 7s  wall 308s  tokens 26,064
+sympy__sympy-12481: graded already
+[3/20] pytest-dev__pytest-7432 ...  (22:29:03)
+    applied 8/8  repro_pass 0  regression_ok 0  unique 7  repro valid  setup 14s  wall 191s  tokens 30,590
+pytest-dev__pytest-7432: grading 8 distinct diffs (22:32:17)
+    cand 0 (acaf2d84fab14cff): resolved=False f2p=0/1 p2p=75/77 11s
+    cand 1 (8d82215b130b789e): resolved=False f2p=0/1 p2p=75/77 10s
+    cand 2 (b0b6917c8ce669cb): resolved=False f2p=0/1 p2p=76/77 9s
+    cand 3 (0fd89da6ad1d211a): resolved=False f2p=1/1 p2p=76/77 6s
+    cand 4 (17d55f83de513abc): resolved=False f2p=0/1 p2p=75/77 9s
+    cand 5 (e26825870a25f486): resolved=False f2p=0/1 p2p=76/77 8s
+    cand 6 (690ccde66b5bfa93): resolved=False f2p=0/1 p2p=0/77 6s
+    cand 7 (03ace86b1461debc): resolved=False f2p=0/1 p2p=74/77 8s
+    0/8 candidates correct
+[4/20] django__django-13551 ...  (22:33:23)
+    applied 7/8  repro_pass 0  regression_ok 7  unique 6  repro none  setup 6s  wall 86s  tokens 8,755
+django__django-13551: grading 6 distinct diffs (22:34:51)
+    cand 0 (54159f503fe3c9d4): resolved=False f2p=0/2 p2p=56/56 8s
+    cand 1 (f61481e74dab003b): resolved=False f2p=0/2 p2p=56/56 9s
+    cand 3 (bbcb21d9f0888cd7): resolved=False f2p=0/2 p2p=56/56 8s
+    cand 5 (0bac8fd603ea1979): resolved=False f2p=0/2 p2p=56/56 8s
+    cand 6 (ec130b041dc518ab): resolved=False f2p=0/2 p2p=56/56 6s
+    cand 7 (f4c637527170ad68): resolved=False f2p=0/2 p2p=56/56 8s
+    0/8 candidates correct
+[5/20] django__django-12184 ...  (22:35:41)
+    applied 1/8  repro_pass 0  regression_ok 0  unique 1  repro valid  setup 10s  wall 287s  tokens 20,994
+django__django-12184: grading 1 distinct diffs (22:40:31)
+    cand 0 (149ad3951b1b7869): resolved=False f2p=0/1 p2p=25/25 8s
+    0/8 candidates correct
+[6/20] django__django-14016 ...  (22:40:41)
+    applied 7/8  repro_pass 2  regression_ok 2  unique 4  repro valid  setup 14s  wall 57s  tokens 14,771
+django__django-14016: grading 4 distinct diffs (22:41:40)
+    cand 0 (1bf243d9cf9be5cc): resolved=False f2p=0/2 p2p=12/13 6s
+    cand 3 (d0698a83b530ddd8): resolved=False f2p=0/2 p2p=0/13 7s
+    cand 5 (969544c975fbe1b9): resolved=False f2p=0/2 p2p=12/13 8s
+    cand 7 (6b6c4d8362a070e7): resolved=False f2p=0/2 p2p=0/13 8s
+    0/8 candidates correct
+[7/20] sympy__sympy-18698 ...  (22:42:11)
+    applied 6/8  repro_pass 0  regression_ok 4  unique 6  repro none  setup 12s  wall 275s  tokens 36,765
+sympy__sympy-18698: grading 6 distinct diffs (22:46:50)
+    cand 0 (af2757e629396a4b): resolved=False f2p=0/1 p2p=147/147 19s
+    cand 1 (60fe88aafe7a0746): resolved=False f2p=0/1 p2p=147/147 15s
+    cand 2 (6dcd57d3684cb24a): resolved=False f2p=0/1 p2p=147/147 17s
+    cand 3 (6e651ac254e64efb): resolved=False f2p=0/1 p2p=146/147 14s
+    cand 5 (528eda90f81a98cc): resolved=False f2p=0/1 p2p=147/147 16s
+    cand 6 (afa9ed77455d863a): resolved=False f2p=0/1 p2p=0/147 4s
+    0/8 candidates correct
+[8/20] sympy__sympy-12171 ...  (22:48:17)
+    applied 8/8  repro_pass 0  regression_ok 0  unique 3  repro valid  setup 15s  wall 229s  tokens 30,582
+sympy__sympy-12171: grading 4 distinct diffs (22:52:08)
+    cand 0 (4f8066d4ca15d1f5): resolved=False f2p=0/1 p2p=7/8 6s
+    cand 4 (a25bd75e3863088b): resolved=False f2p=0/1 p2p=0/8 4s
+    cand 6 (db9b8d209549e6c1): resolved=False f2p=0/1 p2p=7/8 5s
+    cand 7 (640b0512e7dfe181): resolved=False f2p=0/1 p2p=0/8 5s
+    0/8 candidates correct
+[9/20] sympy__sympy-12236 ...  (22:52:29)
+    applied 6/8  repro_pass 0  regression_ok 1  unique 6  repro none  setup 19s  wall 16598s  tokens 50,531
+sympy__sympy-12236: grading 6 distinct diffs (03:29:15)
+    cand 1 (af0f1ec8882ac87c): resolved=False f2p=0/1 p2p=104/133 16s
+    cand 3 (8a4e55715e3f981b): resolved=False f2p=0/1 p2p=104/133 9s
+    cand 4 (17c8fb94674d2fb2): resolved=False f2p=0/1 p2p=107/133 8s
+    cand 5 (7985683fefabbc65): resolved=False f2p=0/1 p2p=133/133 27s
+    cand 6 (c77a72d5e6975f4e): resolved=False f2p=0/1 p2p=124/133 9s
+    cand 7 (fd1833e8951b1337): resolved=False f2p=0/1 p2p=104/133 9s
+    0/8 candidates correct
+[10/20] pytest-dev__pytest-7220 ...  (03:30:36)
+    applied 0/8  repro_pass 0  regression_ok 0  unique 0  repro none  setup 0s  wall 0s  tokens 0  ERROR process killed by signal 15
+pytest-dev__pytest-7220: grading 0 distinct diffs (03:33:07)
+    0/0 candidates correct
+[11/20] pytest-dev__pytest-11148 ...  (03:33:12)
+paused 03:33:47 by user request after instance 9; pause-killed pools for pytest-7220 and pytest-11148 deleted (0 candidates each)
