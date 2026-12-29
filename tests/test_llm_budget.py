@@ -229,3 +229,17 @@ def test_model_time_and_sampling_reach_the_request(monkeypatch):
         return NS(choices=[NS(message=NS(content="a"), finish_reason="stop")],
                   usage=NS(prompt_tokens=1, completion_tokens=1), timings={"prompt_ms": 500, "predicted_ms": 1500})
     assert _provider(monkeypatch, create).complete(MSGS, 0.6, 9, thinking="on", sampling={"top_k": 20}).model_s == 2.0
+
+
+def test_every_call_is_saved_with_its_input_and_output(setup):
+    import json
+
+    from agent import events
+    use, _, _ = setup
+    use(1000, ok("one"), ok("two"))
+    llm.complete("coder", MSGS, kind="patch")
+    llm.complete("coder", MSGS, sample_idx=1)
+    a, b = sorted((events.RUNS_DIR / "run" / "states").glob("*.json"))
+    d = json.loads(a.read_text())
+    assert (a.name, b.name) == ("001_patching_llm_patch.json", "002_patching_llm_text.json")
+    assert d["input"] == MSGS and d["output"]["text"] == "one" and d["finish_reason"] == "stop" and not d["cached"]

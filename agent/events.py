@@ -37,6 +37,20 @@ def emit(run_id: str, stage: str, type: EventType, **payload: Any) -> dict:
     return event
 
 
+def save_json(run_id: str, rel: str, data: Any) -> None:
+    p = run_dir(run_id) / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, default=_default, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def save_step(run_id: str, stage: str, name: str, input: Any, output: Any, **meta: Any) -> None:
+    """What one step saw and what it produced, as runs/<run_id>/states/<nnn>_<stage>_<name>.json. Kept as future
+    training data; the pipeline never reads it, and gold data never goes in."""
+    n = len(list((run_dir(run_id) / "states").glob("*.json"))) + 1
+    save_json(run_id, f"states/{n:03d}_{stage}_{name}.json",
+              {"stage": stage, "name": name, **meta, "input": input, "output": output})
+
+
 def write_state(state: BaseModel) -> None:
     """Atomically write runs/<run_id>/state.json."""
     d = run_dir(state.run_id)  # type: ignore[attr-defined]

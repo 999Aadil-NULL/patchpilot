@@ -18,7 +18,7 @@ from agent import config, edit_tool, llm, prompts
 from agent.config import CACHE_DIR
 from agent.dataset import get_issue
 from agent.guards import describe_errors, syntax_check
-from agent.events import emit, write_state
+from agent.events import emit, save_json, save_step, write_state
 from agent.localize.focus import EditLocations, focus_context, validate_locations
 from agent.localize.repomap import build_repomap, is_test_path, render
 from agent.localize.retrieve import _chunks_text, localize
@@ -170,6 +170,7 @@ class Orchestrator:
         self._stage("localizing")
         self.ev("start")
         self.state.context = localize(self.issue, plan, self.repo_dir, run_id=self.run_id)
+        save_step(self.run_id, "localizing", "result", {"issue": self.issue, "plan": plan}, self.state.context)
         self.context_text = self._build_context(self.state.context)
         self.ev("end")
 
@@ -303,6 +304,8 @@ class Orchestrator:
             res = self.sb.run_repro(script)
             exc = _final_exception(res)
             valid, why = self._repro_valid(res, exc)
+            save_step(self.run_id, "reproducing", "run", {"script": script},
+                      {"valid": valid, "reason": why, "exception": exc, "result": res}, try_n=i + 1)
             self.ev("info", try_n=i + 1, valid=valid, reason=why, exception=exc, exit_code=res.exec.exit_code,
                     script=script[:4000], output_tail=res.failure_summary[-1500:])
             if valid:
@@ -371,6 +374,7 @@ class Orchestrator:
         if config.HARNESS_SAMPLES > 1:
             return self._sampled_attempt(n, plan, messages)
         temperature = 0.2 if n == 1 else 0.5
+        save_json(self.run_id, f"prompts/patch_{n}.json", messages)
         reply = self._ask_for_patch(messages, temperature)
         self._apply(reply, att)
         if config.HARNESS_LINT and att.edits and not att.apply_errors:
@@ -397,6 +401,7 @@ class Orchestrator:
             att.regression = self._run_regression(att.regression_files, n)
             self.ev("info", attempt=n, check="regression", files=att.regression_files, passed=att.regression.passed,
                     new_failures=self._new_failures.get(n, [])[:20])
+        self._save_checks(att)
         if not self._attempt_ok(att) and (att.repro is not None or att.regression is not None):
             self._reflect(att, plan)
         self.ev("result", attempt=n, ok=self._attempt_ok(att))
@@ -412,6 +417,7 @@ class Orchestrator:
         att = Attempt(n=n)
         if temperature is None:
             temperature = 0.2 if i == 0 else 0.7
+        save_json(self.run_id, f"prompts/patch_{n}.json", messages)
         reply = self._ask_for_patch(messages, temperature, sample_idx=i)
         self._apply(reply, att)
         applied = not att.apply_errors
@@ -430,6 +436,7 @@ class Orchestrator:
                 att.regression_files = self._regression_files(att)
                 if att.regression_files:
                     att.regression = self._run_regression(att.regression_files, n)
+            self._save_checks(att)
         failures = self._new_failures.get(n, []) if att.regression is not None else None
         summary = {"index": i, "temperature": temperature, "diff": att.diff,
                    "clean_apply": applied and not (att.apply_errors and lint_clean), "lint_clean": lint_clean,
@@ -467,6 +474,12 @@ class Orchestrator:
         self.ev("result", attempt=n, ok=self._attempt_ok(chosen))
         self.ev("end", attempt=n)
         return chosen
+
+    def _save_checks(self, att: Attempt) -> None:
+        save_step(self.run_id, "verifying", "checks",
+                  {"diff": att.diff, "script": self.state.repro_script, "test_files": att.regression_files},
+                  {"script_result": att.repro, "tests_result": att.regression,
+                   "new_failures": self._new_failures.get(att.n, [])}, attempt=att.n)
 
     def _ask_for_patch(self, messages: list[dict], temperature: float, **kw) -> llm.Completion:
         """One PATCH reply, as SEARCH/REPLACE text or as edit_file calls (HARNESS_EDIT_FORMAT)."""
@@ -511,7 +524,9 @@ class Orchestrator:
         repair = prompts.lint_repair_user(describe_errors(self.sb, errors), config.HARNESS_EDIT_FORMAT)
         said = (edit_tool.as_messages(reply.text, reply.tool_calls) if config.HARNESS_EDIT_FORMAT == "tool"
                 else [{"role": "assistant", "content": reply.text}])
-        fixed = self._ask_for_patch(messages + said + [{"role": "user", "content": repair}], temperature)
+        messages = messages + said + [{"role": "user", "content": repair}]
+        save_json(self.run_id, f"prompts/patch_{att.n}_repair.json", messages)
+        fixed = self._ask_for_patch(messages, temperature)
         self.sb.reset()
         self._apply(fixed, att)
         if att.apply_errors:

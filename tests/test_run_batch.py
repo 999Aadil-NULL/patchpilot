@@ -72,3 +72,55 @@ def test_timeout_min_reaches_the_instance_and_defaults_to_40(monkeypatch, tmp_pa
         monkeypatch.setattr("sys.argv", ["run_batch", "--tag", f"t{i}", *extra])
         assert run_batch.main() == 0
     assert seen == [2400, 5400]
+
+
+# ---------------------------------------------------------------- S2
+def _main(monkeypatch, tmp_path, rows, *extra):
+    """Run main() with fake issues; returns (exit code, saved ids)."""
+    monkeypatch.setattr(run_batch, "OUT_DIR", tmp_path)
+    monkeypatch.setattr(run_batch, "RUNS_DIR", tmp_path / "runs")
+    monkeypatch.setattr(run_batch, "run_instance", lambda iid, tag, t: {**OLD_ROW, **rows[iid], "instance_id": iid})
+    monkeypatch.setattr("sys.argv", ["run_batch", "--tag", "t", *extra])
+    rc = run_batch.main()
+    out = tmp_path / "t" / "batch_results.json"
+    return rc, [r["instance_id"] for r in json.loads(out.read_text())] if out.exists() else []
+
+
+def test_ids_file_takes_a_list_or_an_object(monkeypatch, tmp_path):
+    f = tmp_path / "ids.json"
+    for data in (["x-1", "x-2"], {"ids": ["x-1", "x-2"], "seed": 1}):
+        f.write_text(json.dumps(data))
+        assert run_batch.load_ids(f) == ["x-1", "x-2"]
+    rc, ids = _main(monkeypatch, tmp_path, {"x-1": {}, "x-2": {}}, "--ids-file", str(f), "--only", "x-2")
+    assert (rc, ids) == (0, ["x-2"])
+
+
+def test_infrastructure_failures_are_not_recorded_with_infra_retry(monkeypatch, tmp_path):
+    f = tmp_path / "ids.json"
+    f.write_text('["x-1", "x-2"]')
+    rows = {"x-1": {"status": "failed", "failure_reason": "LLMError: coder call to m failed: APIConnectionError: x"},
+            "x-2": {"status": "failed", "failure_reason": "no attempt passed verification after 3 attempt(s)"}}
+    rc, ids = _main(monkeypatch, tmp_path, rows, "--ids-file", str(f), "--infra-retry")
+    assert (rc, ids) == (run_batch.INFRA_EXIT, ["x-2"])
+    rc, ids = _main(monkeypatch, tmp_path, rows, "--ids-file", str(f))      # the default records everything
+    assert (rc, sorted(ids)) == (0, ["x-1", "x-2"])
+
+
+def test_a_grading_crash_counts_as_infrastructure_even_when_the_agent_passed(monkeypatch, tmp_path):
+    from agent.schemas import Issue, OracleResult, RunState
+    monkeypatch.setattr(run_batch, "RUNS_DIR", tmp_path)
+    (tmp_path / "r").mkdir()
+    issue = Issue(instance_id="i", repo="a/a", base_commit="c", version="1", problem_statement="p")
+    for tail, bad in (("ORACLE ERROR: X: y", True), ("3 failed", False)):
+        s = RunState(run_id="r", issue=issue, status="awaiting_review", oracle=OracleResult(resolved=False, log_tail=tail))
+        (tmp_path / "r" / "state.json").write_text(s.model_dump_json())
+        assert bool(run_batch.infra_problem(OLD_ROW)) is bad
+
+
+def test_an_unfinished_run_is_moved_aside(monkeypatch, tmp_path):
+    monkeypatch.setattr(run_batch, "RUNS_DIR", tmp_path)
+    (tmp_path / "t-x").mkdir()
+    (tmp_path / "t-x" / "events.jsonl").write_text("{}\n")
+    run_batch.set_aside("t-x")
+    assert not (tmp_path / "t-x").exists() and len(list((tmp_path / "interrupted").glob("t-x-*/events.jsonl"))) == 1
+    run_batch.set_aside("t-x")    # nothing there: nothing happens

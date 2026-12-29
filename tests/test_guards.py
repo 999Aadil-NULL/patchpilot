@@ -1,8 +1,9 @@
+import json
 from types import SimpleNamespace
 
 import pytest
 
-from agent import config, llm, orchestrator
+from agent import config, events, llm, orchestrator
 from agent.guards import describe_errors, error_region, syntax_check
 from agent.orchestrator import Orchestrator
 from agent.schemas import Attempt, ExecResult, Issue, Plan, RunState
@@ -135,6 +136,9 @@ def test_broken_edit_is_caught_and_repair_prompt_built(orch, monkeypatch):
     repair = calls[1]
     assert [m["role"] for m in repair] == ["system", "user", "assistant", "user"]
     assert repair[2]["content"] == BROKEN_REPLY
+    saved = events.RUNS_DIR / "r" / "prompts"
+    assert json.loads((saved / "patch_1.json").read_text()) == calls[0]
+    assert json.loads((saved / "patch_1_repair.json").read_text()) == repair
     assert "does not compile" in repair[3]["content"] and "return (a + b" in repair[3]["content"]
     assert [e["message"] for e in lint_events(orch)] == ["lint_fail", "lint_repaired"]
     assert att.n == 1 and att.apply_errors == [] and att.edits[0].replace == "    return a - b\n"

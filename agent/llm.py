@@ -23,7 +23,7 @@ from tenacity import retry, retry_if_exception, wait_exponential
 
 from agent import config
 from agent.config import CACHE_DIR, RoleConfig, role_config
-from agent.events import emit
+from agent.events import emit, save_step
 
 Role = Literal["planner", "coder"]
 T = TypeVar("T", bound=BaseModel)
@@ -440,6 +440,12 @@ def _complete(role: Role, messages: list[dict], temperature: float, max_tokens: 
         "thinking_chars": len(comp.thinking), "model_s": comp.model_s, "prompt_tps": comp.prompt_tps,
         "output_tps": comp.output_tps or (comp.tokens_out / latency if latency > 0 else None)}
     _emit_call(role, cfg.model, comp.tokens_in, comp.tokens_out, latency, cached, cache_key=key[:12], **extra)
+    ctx = _run_ctx.get()
+    if ctx:
+        save_step(ctx[0], ctx[1], f"llm_{kind}", messages, {"text": comp.text, "tool_calls": comp.tool_calls},
+                  role=role, model=cfg.model, temperature=temperature, sampling=sampling, thinking=thinking,
+                  finish_reason=comp.finish_reason, cached=cached, cache_key=key[:12],
+                  tokens_in=comp.tokens_in, tokens_out=comp.tokens_out)
     return comp
 
 

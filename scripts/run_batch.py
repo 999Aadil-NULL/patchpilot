@@ -4,6 +4,7 @@ uv run python -m scripts.run_batch --select            # choose instances, print
 uv run python -m scripts.run_batch                     # run them sequentially (resumable)
 uv run python -m scripts.run_batch --report            # rebuild the report only
 uv run python -m scripts.run_batch --tag qwen-v2-full --stop-at 04:15   # results/<tag>/, hard stop (IST)
+uv run python -m scripts.run_batch --ids-file data/eval20.json --tag p4-b1-qwen7b --timeout-min 90
 uv run python -m scripts.run_batch --compare           # one table across results/*/ → results/ablation.md
 
 Selection is a seeded stratified draw from data/candidates.json made without looking at gold patches.
@@ -29,6 +30,10 @@ from agent.config import DATA_DIR, ROOT, RUNS_DIR
 from agent.dataset import get_raw
 from agent.schemas import RunState
 
+INFRA_EXIT = 3   # --infra-retry: an issue was not recorded because the model server or Docker failed
+# errors of this machine, not of the model; LLM timeouts are not in here
+INFRA_RE = re.compile(r"APIConnectionError|DockerException|ConnectionError|Connection aborted|Connection refused|"
+                      r"InternalServerError|No such container|docker\.errors\.")
 IDS_PATH = DATA_DIR / "batch_ids.json"
 OUT_DIR = ROOT / "results"
 SEED = 7
@@ -58,6 +63,42 @@ def cleanup_containers(run_id: str) -> None:
         c.remove(force=True)
 
 
+def cleanup_grading(since: float) -> None:
+    """Remove grading containers started after `since`; a killed run cannot remove its own."""
+    client = docker.from_env(timeout=60)
+    for c in client.containers.list(all=True, filters={"label": "patchpilot=1"}):
+        started = c.name.rsplit(".", 1)[-1]
+        if c.labels.get("run_id", "").startswith("oracle-") and started.isdigit() and int(started) >= int(since):
+            c.remove(force=True)
+
+
+def set_aside(run_id: str) -> None:
+    """Move an unfinished earlier run of the same issue to runs/interrupted/, so its events do not mix with the new."""
+    d = RUNS_DIR / run_id
+    if (d / "events.jsonl").exists():
+        dest = RUNS_DIR / "interrupted" / f"{run_id}-{time.strftime('%Y%m%d-%H%M%S')}"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        d.rename(dest)
+
+
+def infra_problem(row: dict) -> str:
+    """The error, if this issue failed because the model server or Docker did."""
+    if row.get("resolved"):
+        return ""
+    p = RUNS_DIR / row["run_id"] / "state.json"
+    s = RunState.model_validate_json(p.read_text(encoding="utf-8")) if p.exists() else None
+    if s and s.oracle and s.oracle.log_tail.startswith("ORACLE ERROR"):   # our code or Docker, never the patch
+        return s.oracle.log_tail[:300]
+    reason = row.get("failure_reason", "")
+    return reason[:300] if INFRA_RE.search(reason) else ""
+
+
+def load_ids(path: str | Path) -> list[str]:
+    """A JSON list of ids, or an object with an `ids` list (data/eval20.json)."""
+    d = json.loads(Path(path).read_text(encoding="utf-8"))
+    return d["ids"] if isinstance(d, dict) else d
+
+
 def seconds_until(hhmm: str, now: datetime | None = None) -> float:
     """Seconds to the next HH:MM in IST."""
     now = now or datetime.now(IST)
@@ -71,6 +112,7 @@ def seconds_until(hhmm: str, now: datetime | None = None) -> float:
 def run_instance(iid: str, tag: str = "batch", timeout_s: float = INSTANCE_TIMEOUT_S) -> dict:
     run_id = f"{tag}-{iid}"
     d = RUNS_DIR / run_id
+    set_aside(run_id)
     d.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     note = ""
@@ -86,6 +128,7 @@ def run_instance(iid: str, tag: str = "batch", timeout_s: float = INSTANCE_TIMEO
             os.killpg(p.pid, signal.SIGKILL)
             p.wait()
             note = f"timed out after {int(timeout_s)}s"
+            cleanup_grading(t0)
     cleanup_containers(run_id)
     return summarize(iid, run_id, time.time() - t0, note)
 
@@ -222,6 +265,9 @@ def main() -> int:
     ap.add_argument("--only", default="", help="comma-separated instance ids (subset of the batch)")
     ap.add_argument("--timeout-min", type=float, default=INSTANCE_TIMEOUT_S / 60,
                     help="stop an instance after this many minutes (use 90 for Phase 4 runs)")
+    ap.add_argument("--ids-file", default="", help="JSON file with the ids to run, e.g. data/eval20.json")
+    ap.add_argument("--infra-retry", action="store_true",
+                    help=f"do not record an issue that failed because of the model server or Docker; exit {INFRA_EXIT}")
     ap.add_argument("--stop-at", default="", help="HH:MM IST: no new instance after this, and running ones are cut off")
     args = ap.parse_args()
     if args.compare:
@@ -238,10 +284,14 @@ def main() -> int:
         save(rows, args.tag)
         print(report(rows))
         return 0
-    ids = json.loads(IDS_PATH.read_text()) if IDS_PATH.exists() else select()
+    if args.ids_file:
+        ids = load_ids(args.ids_file)
+    else:
+        ids = json.loads(IDS_PATH.read_text()) if IDS_PATH.exists() else select()
     if args.only:
         ids = [i for i in ids if i in set(args.only.split(","))]
     done = {r["instance_id"] for r in rows}
+    skipped = 0
     deadline = time.time() + seconds_until(args.stop_at) if args.stop_at else None
     for i, iid in enumerate(ids, 1):
         if iid in done:
@@ -255,12 +305,17 @@ def main() -> int:
             timeout_s = min(timeout_s, left)
         print(f"[{i}/{len(ids)}] {iid}", flush=True)
         row = run_instance(iid, args.tag or "batch", timeout_s)
+        problem = infra_problem(row) if args.infra_retry else ""
+        if problem:
+            skipped += 1
+            print(f"    NOT RECORDED after {row['duration_s']}s, infrastructure problem: {problem}", flush=True)
+            continue
         rows.append(row)
         save(rows, args.tag)  # after every instance, so a crash keeps partial results
         print(f"    status={row['status']} verified={row['verified']} resolved={row['resolved']} "
               f"{row['duration_s']}s {row['note']}", flush=True)
     print(report(rows))
-    return 0
+    return INFRA_EXIT if skipped else 0
 
 
 if __name__ == "__main__":

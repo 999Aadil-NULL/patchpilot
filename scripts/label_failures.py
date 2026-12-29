@@ -1,0 +1,145 @@
+"""S2: why did each issue fail? One label per issue, from saved runs. Offline: reads gold data after the runs.
+
+uv run python -m scripts.label_failures p4-b1-qwen7b p4-b2-ornith9b --out results/s2/labels.md
+
+Reads results/<tag>/batch_results.json and runs/<run_id>/. Writes results/<tag>/labels.json per tag and one report.
+Nothing under agent/ may import this file (tests/test_labels.py checks).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+from agent.config import ROOT, RUNS_DIR
+from agent.dataset import get_raw
+from agent.schemas import RunState
+from scripts.gold_lines import gold_files, missing
+
+LABELS = ("resolved", "wrong_file", "code_not_shown", "not_applied", "wrong_fix")
+
+
+def clean(a) -> bool:
+    return bool(a.diff.strip()) and not a.apply_errors
+
+
+def label_of(s: RunState, patch: str, prompt: str) -> str:
+    if s.oracle and s.oracle.resolved:
+        return "resolved"
+    if not s.context or not set(gold_files(patch)) & set(s.context.candidate_files):
+        return "wrong_file"
+    if missing(patch, prompt):
+        return "code_not_shown"
+    if not any(clean(a) for a in s.attempts):
+        return "not_applied"
+    return "wrong_fix"
+
+
+def analyse(row: dict, run: Path, patch: str) -> dict:
+    s = RunState.model_validate_json((run / "state.json").read_text(encoding="utf-8")) \
+        if (run / "state.json").exists() else None
+    out = {"instance_id": row["instance_id"], "wall_s": row["duration_s"], "status": row["status"],
+           "failure_reason": row["failure_reason"][:300]}
+    if s is None:
+        return {**out, "label": "wrong_file", "stopped_before_patch": True}
+    prompt_fp = run / "prompts" / "patch_1.json"
+    messages = json.loads(prompt_fp.read_text(encoding="utf-8")) if prompt_fp.exists() else []
+    prompt = "\n".join(m["content"] for m in messages)
+    events = [json.loads(ln) for ln in (run / "events.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
+    calls = [e for e in events if e["type"] == "llm_call"]
+    patch_calls = [c for c in calls if c["stage"] == "patching" and not c.get("error")]
+    graded_n = next((e["attempt"] for e in events if e["stage"] == "oracle" and e["type"] == "start"), None)
+    graded = next((a for a in s.attempts if a.n == graded_n), None)
+    log = s.oracle.log_tail if s.oracle else ""
+    resolved = bool(s.oracle and s.oracle.resolved)
+    verified = s.status == "awaiting_review"
+    return {**out, "label": label_of(s, patch, prompt), "stopped_before_patch": not messages,
+            "script_valid": bool(s.repro_script),
+            "agent_verified": verified and not s.regression_only, "regression_only": verified and s.regression_only,
+            "rejected_correct": resolved and not verified,
+            "script_passed_wrong": bool(graded and graded.repro and graded.repro.passed and s.oracle and not resolved),
+            "attempts": len(s.attempts), "attempts_applied": sum(clean(a) for a in s.attempts),
+            "not_shown": [{"file": t.file_path, "kind": t.kind, "lines": len(t.lines)} for t in missing(patch, prompt)]
+            if messages else [],
+            "patch_prompt_tokens": patch_calls[0]["tokens_in"] if patch_calls else None,
+            "llm_calls": len(calls), "cached_calls": sum(bool(c.get("cached")) for c in calls),
+            "llm_errors": sum(bool(c.get("error")) for c in calls),
+            "cut_off": sum(c.get("finish_reason") == "length" for c in calls),
+            "model_s": round(sum(c.get("model_s") or 0 for c in calls)),
+            "grading_problem": log.splitlines()[0][:200] if log.startswith(("ORACLE ERROR", "EVAL TIMED OUT",
+                                                                            "NO PARSEABLE", "PATCH APPLY")) else ""}
+
+
+def label_tag(tag: str) -> list[dict]:
+    rows = json.loads((ROOT / "results" / tag / "batch_results.json").read_text(encoding="utf-8"))
+    out = [analyse(r, RUNS_DIR / r["run_id"], get_raw(r["instance_id"])["patch"]) for r in rows]
+    (ROOT / "results" / tag / "labels.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    return out
+
+
+def report(got: dict[str, list[dict]], ids: list[str]) -> str:
+    tags = list(got)
+    by = {t: {r["instance_id"]: r for r in got[t]} for t in tags}
+    n = {t: len(got[t]) for t in tags}
+
+    def total(name: str, key) -> str:
+        return f"| {name} | " + " | ".join(f"{sum(bool(key(r)) for r in got[t])}/{n[t]}" for t in tags) + " |"
+
+    def mean(name: str, key: str, unit: str = "") -> str:
+        cells = []
+        for t in tags:
+            v = [r[key] for r in got[t] if r.get(key) is not None]
+            cells.append(f"{sum(v) / len(v):,.0f}{unit}" if v else "-")
+        return f"| {name} | " + " | ".join(cells) + " |"
+
+    head = f"| | {' | '.join(tags)} |\n|---|" + "---|" * len(tags)
+    count = {t: Counter(r["label"] for r in got[t]) for t in tags}
+    lines = ["# S2: failure labels on eval20", "",
+             "One label per issue, the first that applies. Counts, not percentages: one issue is 5 points.", "", head,
+             *(f"| {'**' + lab + '**' if lab == 'resolved' else lab} | "
+               + " | ".join(f"{count[t][lab]}/{n[t]}" for t in tags) + " |" for lab in LABELS),
+             "", "Also recorded:", "", head,
+             total("Script accepted by our check", lambda r: r.get("script_valid")),
+             total("Agent-verified (old rule: script and tests pass)", lambda r: r.get("agent_verified")),
+             total("Passed on tests only, no script", lambda r: r.get("regression_only")),
+             total("Correct patch rejected by script or tests*", lambda r: r.get("rejected_correct")),
+             total("Script passed a wrong patch", lambda r: r.get("script_passed_wrong")),
+             total("Stopped before PATCH", lambda r: r["stopped_before_patch"]),
+             total("Grading problem", lambda r: r.get("grading_problem")),
+             mean("PATCH prompt tokens, mean", "patch_prompt_tokens"), mean("Model time per issue, mean", "model_s", " s"),
+             mean("Wall time per issue, mean", "wall_s", " s"), "",
+             "\\* Only the final attempt of a run is graded, so a correct earlier attempt would not be counted.", "",
+             f"| Issue | {' | '.join(tags)} | Wall time |", "|---|" + "---|" * (len(tags) + 1)]
+    for i in ids:
+        rows = [by[t].get(i) for t in tags]
+        cells = ["not run" if r is None else f"**{r['label']}**" if r["label"] == "resolved" else r["label"] for r in rows]
+        lines.append(f"| {i} | {' | '.join(cells)} | {' / '.join('-' if r is None else str(r['wall_s']) + ' s' for r in rows)} |")
+    notes = [f"- {t}, {r['instance_id']}: " + "; ".join(x for x in (
+                 "stopped before PATCH" if r["stopped_before_patch"] else "", r["failure_reason"] if r["status"] not in
+                 ("failed", "awaiting_review") or r["stopped_before_patch"] else "", r.get("grading_problem", ""),
+                 f"{r['cached_calls']} cached calls, so its time is too low" if r.get("cached_calls") else "") if x)
+             for t in tags for r in got[t]]
+    notes = [x for x in notes if not x.endswith(": ")]
+    return "\n".join(lines + (["", "Notes:", "", *notes] if notes else [])) + "\n"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("tags", nargs="+")
+    ap.add_argument("--ids-file", default=str(ROOT / "data" / "eval20.json"))
+    ap.add_argument("--out", default="results/s2/labels.md")
+    args = ap.parse_args()
+    from scripts.run_batch import load_ids
+
+    text = report({t: label_tag(t) for t in args.tags}, load_ids(args.ids_file))
+    out = ROOT / args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

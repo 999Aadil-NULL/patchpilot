@@ -134,7 +134,7 @@ class Sandbox:
 @pytest.fixture
 def orch(monkeypatch):
     o = object.__new__(Orchestrator)
-    o.sb, o.events = Sandbox(), []
+    o.sb, o.events, o.run_id = Sandbox(), [], "r"
     monkeypatch.setattr(o, "ev", lambda t, **kw: o.events.append(kw), raising=False)
     monkeypatch.setattr(config, "HARNESS_EDIT_FORMAT", "tool")
     return o
