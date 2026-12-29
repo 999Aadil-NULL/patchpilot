@@ -129,21 +129,44 @@ per issue.
 Question: is the MoE really better at writing patches? Everything except the patching model stays
 the same.
 
+**Before generating with `moe35b`: one final check.** In S1b it passed on speed (at least 35 tokens/s) but Windows
+fell to 0.7 and 1.0 GB of free RAM. WSL had 11 GB at the time instead of 9, and VS Code was open, so that did not
+settle it. Run `scripts/check_moe.sh` once, from a plain terminal, with WSL at 9 GB, Docker off, VS Code closed and
+direct I/O on. The script refuses to start if a condition is not met. It records speed, WSL swap and free Windows
+RAM, and prints PASS or FAIL. The rule is unchanged: above 8 tokens/s in every 3-second window, and at least 1.5 GB
+of Windows RAM free while generating. Loading and the 15 seconds after it are recorded but not judged.
+- PASS: S3 compares three models. Generate with the settings the check used (`LLAMA_LOAD=dio`, `LLAMA_NCMOE=22`)
+  under the same conditions.
+- FAIL: `moe35b` is dropped for good and S3 compares `qwen7b` and `ornith9b`. No more retries.
+
 `scripts/replay_patch.py` has two separate phases, because the MoE and Docker do not fit in memory
 together:
 1. `generate --model <alias>`: for each `eval20` issue, take the attempt-1 PATCH prompt saved in B2
-   and send it 4 times (`sample_idx` 0 to 3; temperature 0.2 for the first, 0.7 for the rest). Save
-   the raw replies. **Needs no Docker.**
+   and send it 4 times (`sample_idx` 0 to 3) with the sampling below. Save the raw replies.
+   **Needs no Docker.** Run it from a plain terminal with VS Code closed, not from a Claude Code session. Save
+   each reply as soon as it is complete, so a stopped run continues where it left off.
 2. `grade`: apply each reply, remove duplicate diffs, grade with the oracle. **Needs no model.**
 
-Both phases are resumable. Run `generate` for `qwen7b`, `ornith9b` and `moe35b`.
+Both phases are resumable. Run `generate` for `qwen7b`, `ornith9b` and, only after a PASS, `moe35b`.
+
+**Sampling, fixed in S1b.** Each model uses its own recommended settings, the same for all 4 samples. `qwen7b`
+keeps the pipeline's own temperatures, because it is the baseline.
+
+| Model | Temperature | top_p | top_k | Thinking | Edit format |
+|---|---|---|---|---|---|
+| `qwen7b` | 0.2 for sample 0, then 0.7 | default | default | none | `text` |
+| `ornith9b` | 0.6 | 0.95 | 20 | off | `text` |
+| `moe35b` | 1.0 | 0.95 | 20 | off | `text` |
+
+The `moe35b` values are the ones stored in its model file. Set the last two with `LLM_SAMPLING`, which overrides
+the temperature the caller asks for; leave `qwen7b` out of it.
 
 Report per model: issues solved by sample 0, issues solved by any of 4, clean-apply rate,
 truncations, seconds per reply. Report separately the issues where the lines to edit were visible
 in the prompt, because no model can fix code it was not shown.
 
-**Decision rule, fixed now:** use `moe35b` for WRITE only if it solves at least 3 more issues than
-`ornith9b` (any of 4) and averages under 10 minutes per reply. Otherwise use `ornith9b` everywhere.
+**Decision rule, fixed now:** use `moe35b` for WRITE only if it passed the check, solves at least 3 more issues
+than `ornith9b` (any of 4) and averages under 10 minutes per reply. Otherwise use `ornith9b` everywhere.
 
 **GATE.**
 

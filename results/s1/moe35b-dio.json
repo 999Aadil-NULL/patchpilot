@@ -1,0 +1,122 @@
+{
+ "alias": "moe35b",
+ "verdict": "on hold: speed passed, Windows free RAM fell below 1.5 GB in both runs, but the 9 GB WSL limit was not applied and VS Code was open, so the test did not run under the intended conditions",
+ "rule": "above 8 tokens/s throughout and at least 1.5 GB of Windows RAM free, on django-17051",
+ "wsl_memory_limit_gb": 11,
+ "runs": [
+  {
+   "load_mode": "dio",
+   "n_cpu_moe": "23",
+   "windows_free_before": 3152,
+   "wsl_before": {
+    "available": 7845,
+    "swap_used": 0,
+    "swap_in_total": 0,
+    "swap_out_total": 0
+   },
+   "load_s": 21.7,
+   "gpu_free": 971,
+   "wsl_loaded": {
+    "available": 1736,
+    "swap_used": 0,
+    "swap_in_total": 0,
+    "swap_out_total": 0
+   },
+   "rss": {
+    "VmRSS": 6230,
+    "RssAnon": 390,
+    "RssFile": 106,
+    "VmSwap": 0
+   },
+   "runs": [
+    {
+     "tokens_in": 7834,
+     "prompt_tps": 735.7,
+     "tokens_out": 1500,
+     "output_tps": 38.4,
+     "model_s": 49.7,
+     "clock_s": 49.9
+    },
+    {
+     "tokens_in": 7834,
+     "prompt_tps": 767.9,
+     "tokens_out": 1500,
+     "output_tps": 37.6,
+     "model_s": 50.0,
+     "clock_s": 50.0
+    }
+   ],
+   "speed_3s": {
+    "n": 25,
+    "min": 35.61,
+    "max": 39.69
+   },
+   "windows_free_min_loading": 414,
+   "windows_free_min_generating": 660,
+   "wsl_after": {
+    "available": 1884,
+    "swap_used": 0,
+    "swap_in_total": 0,
+    "swap_out_total": 0
+   },
+   "gpu_free_after": 966
+  },
+  {
+   "load_mode": "dio",
+   "n_cpu_moe": "22",
+   "windows_free_before": 837,
+   "wsl_before": {
+    "available": 8396,
+    "swap_used": 0,
+    "swap_in_total": 0,
+    "swap_out_total": 0
+   },
+   "load_s": 13.2,
+   "gpu_free": 736,
+   "wsl_loaded": {
+    "available": 2329,
+    "swap_used": 0,
+    "swap_in_total": 0,
+    "swap_out_total": 0
+   },
+   "rss": {
+    "VmRSS": 5980,
+    "RssAnon": 390,
+    "RssFile": 106,
+    "VmSwap": 0
+   },
+   "runs": [
+    {
+     "tokens_in": 7834,
+     "prompt_tps": 774.2,
+     "tokens_out": 1000,
+     "output_tps": 37.5,
+     "model_s": 36.7,
+     "clock_s": 36.8
+    },
+    {
+     "tokens_in": 7834,
+     "prompt_tps": 800.2,
+     "tokens_out": 1000,
+     "output_tps": 37.1,
+     "model_s": 36.7,
+     "clock_s": 36.7
+    }
+   ],
+   "speed_3s": {
+    "n": 16,
+    "min": 36.47,
+    "max": 40.08
+   },
+   "windows_free_min_loading": 455,
+   "windows_free_min_generating": 1049,
+   "wsl_after": {
+    "available": 2037,
+    "swap_used": 0,
+    "swap_in_total": 0,
+    "swap_out_total": 0
+   },
+   "gpu_free_after": 708
+  }
+ ]
+}

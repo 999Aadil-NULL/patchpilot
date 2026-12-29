@@ -133,9 +133,11 @@ def focus_user(issue: Issue, plan, context: str, symbol_map: str) -> str:
 
 
 # ------------------------------------------------------------------ PATCH
-PATCH_SYSTEM = (
+_PATCH_ROLE = (
     "You are an expert software engineer fixing an issue in a Python repository. You make minimal, correct, "
     "general fixes (not special-cased to the reproduction script). Never edit test files or repro_issue.py.\n\n"
+)
+PATCH_SYSTEM = _PATCH_ROLE + (
     "Output ONLY edit blocks in this exact format (one or more):\n"
     "FILE: path/relative/to/repo.py\n"
     "<<<<<<< SEARCH\n"
@@ -149,11 +151,23 @@ PATCH_SYSTEM = (
     "from it character for character. The plan was written before reading the code and may name functions "
     "that do not exist; trust the code, not the plan. Never invent functions or lines in SEARCH."
 )
+# HARNESS_EDIT_FORMAT=tool: one line about the tool instead of the format, and the same warning about invented code
+PATCH_SYSTEM_TOOL = _PATCH_ROLE + (
+    "Make the fix by calling the edit_file tool, once per edit; it is the only tool, and you cannot read more code.\n"
+    "IMPORTANT: Only edit code that appears VERBATIM in the code context you are given — copy old_text "
+    "from it character for character. The plan was written before reading the code and may name functions "
+    "that do not exist; trust the code, not the plan. Never invent functions or lines in old_text."
+)
+
+
+def patch_system(edit_format: str) -> str:
+    return PATCH_SYSTEM_TOOL if edit_format == "tool" else PATCH_SYSTEM
 
 
 def patch_user(issue: Issue, plan, context: str, repro_script: str, repro_base_summary: str,
-               history: str = "") -> str:
+               history: str = "", edit_format: str = "text") -> str:
     repro = ""
+    edits = "edit_file calls" if edit_format == "tool" else "edit blocks"
     if repro_script:
         repro = (f"## Reproduction script (fails on current code; must pass after your fix)\n```python\n"
                  f"{repro_script}\n```\nCurrent failure:\n```\n{repro_base_summary[-3000:]}\n```\n\n")
@@ -161,11 +175,16 @@ def patch_user(issue: Issue, plan, context: str, repro_script: str, repro_base_s
     if history:
         hist = (f"## Previous attempts (the tree has been reset to the original code)\n{history}\n\n"
                 "First, in 2-4 sentences, explain why the previous attempt failed. Then give a corrected "
-                "full set of edit blocks against the ORIGINAL code.\n\n")
+                f"full set of {edits} against the ORIGINAL code.\n\n")
     return f"{_issue_block(issue)}\n\n{plan_block(plan)}{context}{repro}{hist}Write the fix now."
 
 
-def lint_repair_user(errors: str) -> str:
+def lint_repair_user(errors: str, edit_format: str = "text") -> str:
+    if edit_format == "tool":
+        return ("Your edits applied, but the result does not compile:\n\n"
+                f"{errors}\n\n"
+                "The tree has been reset to the original code. Give a corrected full set of edit_file calls against "
+                "the ORIGINAL code.")
     return ("Your edits applied, but the result does not compile:\n\n"
             f"{errors}\n\n"
             "The tree has been reset to the original code. Give a corrected full set of edit blocks against the "

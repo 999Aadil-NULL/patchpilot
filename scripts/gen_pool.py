@@ -100,9 +100,10 @@ class PoolOrchestrator(Orchestrator):
         assert self.sb is not None
         repro_summary = self.state.repro_base.failure_summary if self.state.repro_base else ""
         messages = [  # identical to the Phase 2 first-attempt PATCH prompt
-            {"role": "system", "content": prompts.PATCH_SYSTEM},
+            {"role": "system", "content": prompts.patch_system(config.HARNESS_EDIT_FORMAT)},
             {"role": "user", "content": prompts.patch_user(self.issue, plan, self.patch_context,
-                                                           self.state.repro_script, repro_summary, self._history())},
+                                                           self.state.repro_script, repro_summary, self._history(),
+                                                           config.HARNESS_EDIT_FORMAT)},
         ]
         cdir = self.dir / "candidates"
         cdir.mkdir(parents=True, exist_ok=True)

@@ -191,7 +191,7 @@ def test_repair_does_not_add_an_attempt(orch, monkeypatch):
 def test_run_config_records_flags_and_models(monkeypatch):
     monkeypatch.setattr(config, "role_config", lambda role: SimpleNamespace(model=f"{role}-m"))
     cfg = config.run_config()
-    assert set(cfg) == {"HARNESS_LINT", "HARNESS_FOCUS", "HARNESS_SAMPLES", "HARNESS_SBFL", "LLM_THINKING",
+    assert set(cfg) == {"HARNESS_LINT", "HARNESS_FOCUS", "HARNESS_SAMPLES", "HARNESS_SBFL", "HARNESS_EDIT_FORMAT", "LLM_THINKING",
                         "LLM_THINKING_JSON", "LLM_THINKING_PATCH", "LLM_SAMPLING",
                         "LLM_CONTEXT", "LLM_THINK_TOKENS", "MAX_ATTEMPTS", "planner_model", "coder_model"}
     assert cfg["coder_model"] == "coder-m"

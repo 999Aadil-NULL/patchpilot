@@ -12,7 +12,7 @@ import json
 import re
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, TypeVar
 
 import httpx
@@ -79,6 +79,11 @@ class Completion:
     prompt_tps: float | None = None
     output_tps: float | None = None
     model_s: float | None = None          # time the server spent computing; excludes machine pauses
+    tool_calls: list[dict] = field(default_factory=list)   # [{"id", "name", "arguments"}]; only when tools were sent
+
+    @property
+    def empty(self) -> bool:
+        return not self.text.strip() and not self.tool_calls
 
 
 class ContextBudgetError(LLMError):
@@ -147,11 +152,15 @@ class OpenAICompatProvider:
     @retry(retry=retry_if_exception(_retryable), stop=_stop_retrying,
            wait=wait_exponential(multiplier=5, min=5, max=60), reraise=True)
     def complete(self, messages: list[dict], temperature: float, max_tokens: int,
-                 thinking: str = "default", sampling: dict | None = None) -> Completion:
+                 thinking: str = "default", sampling: dict | None = None,
+                 tools: list[dict] | None = None) -> Completion:
         kw: dict = {}
         body = dict(sampling or {})   # top_p, top_k, ...: sent as given
         if thinking != "default":
             body["chat_template_kwargs"] = {"enable_thinking": thinking == "on"}
+        if tools:
+            kw["tools"] = tools
+            body["parallel_tool_calls"] = True   # llama-server allows only one call per reply otherwise
         if body:
             kw["extra_body"] = body
         if self.cfg.reasoning_effort:
@@ -175,7 +184,11 @@ class OpenAICompatProvider:
                           prompt_tps=timings.get("prompt_per_second"),
                           output_tps=timings.get("predicted_per_second"),
                           model_s=(timings["prompt_ms"] + timings["predicted_ms"]) / 1000
-                          if "prompt_ms" in timings and "predicted_ms" in timings else None)
+                          if "prompt_ms" in timings and "predicted_ms" in timings else None,
+                          tool_calls=[{"id": t.id or f"call_{i}", "name": t.function.name or "",
+                                       "arguments": t.function.arguments or ""}
+                                      for i, t in enumerate((choice.message.tool_calls or []) if choice else [])
+                                      if t.type == "function"] if tools else [])
 
     def _post(self, path: str, body: dict) -> dict:
         """llama-server endpoints outside /v1."""
@@ -195,11 +208,12 @@ class OpenAICompatProvider:
             self._no_tokenizer = True
             return None
 
-    def count_prompt(self, messages: list[dict], thinking: str = "default") -> int | None:
+    def count_prompt(self, messages: list[dict], thinking: str = "default",
+                     tools: list[dict] | None = None) -> int | None:
         """Exact size of the prompt after the chat template, or None if the server cannot tell."""
         if self._no_tokenizer:
             return None
-        body: dict = {"messages": messages}
+        body: dict = {"messages": messages, **({"tools": tools} if tools else {})}
         if thinking != "default":
             body["chat_template_kwargs"] = {"enable_thinking": thinking == "on"}
         try:
@@ -221,7 +235,8 @@ def _provider_for(cfg: RoleConfig) -> OpenAICompatProvider:
 
 # ---------------------------------------------------------------- cache
 def _cache_key(cfg: RoleConfig, messages: list[dict], temperature: float, max_tokens: int,
-               sample_idx: int = 0, *, thinking: str | None = None, sampling: dict | None = None) -> str:
+               sample_idx: int = 0, *, thinking: str | None = None, sampling: dict | None = None,
+               tools: list[dict] | None = None) -> str:
     fields = {"base_url": cfg.base_url, "model": cfg.model, "messages": messages,
               "temperature": temperature, "max_tokens": max_tokens}
     # everything below is added only when set, so existing cache entries stay valid
@@ -232,6 +247,8 @@ def _cache_key(cfg: RoleConfig, messages: list[dict], temperature: float, max_to
         fields["thinking"] = thinking
     if sampling:
         fields["sampling"] = sampling
+    if tools:   # HARNESS_EDIT_FORMAT=tool
+        fields["tools"] = tools
     if config.LLM_CONTEXT:
         fields["context"] = config.LLM_CONTEXT
         if thinking != "off":
@@ -246,7 +263,8 @@ def _cache_get(key: str) -> Completion | None:
         return None
     try:
         d = json.loads(p.read_text(encoding="utf-8"))
-        return Completion(text=d["text"], tokens_in=d.get("tokens_in", 0), tokens_out=d.get("tokens_out", 0))
+        return Completion(text=d["text"], tokens_in=d.get("tokens_in", 0), tokens_out=d.get("tokens_out", 0),
+                          finish_reason=d.get("finish_reason", ""), tool_calls=d.get("tool_calls", []))
     except (json.JSONDecodeError, KeyError):
         return None
 
@@ -254,8 +272,10 @@ def _cache_get(key: str) -> Completion | None:
 def _cache_put(key: str, c: Completion, model: str) -> None:
     LLM_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     tmp = LLM_CACHE_DIR / f"{key}.tmp"
-    tmp.write_text(json.dumps({"model": model, "text": c.text, "tokens_in": c.tokens_in,
-                               "tokens_out": c.tokens_out, "ts": time.time()}), encoding="utf-8")
+    entry = {"model": model, "text": c.text, "tokens_in": c.tokens_in, "tokens_out": c.tokens_out, "ts": time.time()}
+    if c.tool_calls:
+        entry.update(tool_calls=c.tool_calls, finish_reason=c.finish_reason)
+    tmp.write_text(json.dumps(entry), encoding="utf-8")
     tmp.replace(LLM_CACHE_DIR / f"{key}.json")
 
 
@@ -288,11 +308,12 @@ def _emit_info(message: str, **kw) -> None:
         emit(ctx[0], ctx[1], "info", message=message, **kw)
 
 
-def _prompt_tokens(provider, messages: list[dict], thinking: str) -> int:
-    n = provider.count_prompt(messages, thinking)
+def _prompt_tokens(provider, messages: list[dict], thinking: str, tools: list[dict] | None = None) -> int:
+    n = provider.count_prompt(messages, thinking, **({"tools": tools} if tools else {}))
     if n is not None:
         return n
-    return int(sum(len(m.get("content") or "") for m in messages) / SAFE_CHARS_PER_TOKEN * ESTIMATE_MARGIN)
+    chars = sum(len(m.get("content") or "") + len(json.dumps(m.get("tool_calls") or "")) for m in messages)
+    return int((chars + len(json.dumps(tools or ""))) / SAFE_CHARS_PER_TOKEN * ESTIMATE_MARGIN)
 
 
 def plan_budget(prompt_tokens: int, max_tokens: int, thinking: str) -> tuple[int, str]:
@@ -317,7 +338,7 @@ def plan_budget(prompt_tokens: int, max_tokens: int, thinking: str) -> tuple[int
 def _complete_in_budget(provider, role: Role, messages: list[dict], temperature: float, max_tokens: int,
                         mode: str, **kw) -> Completion:
     """One reply that respects LLM_CONTEXT, plus at most one retry without thinking."""
-    prompt = _prompt_tokens(provider, messages, mode)
+    prompt = _prompt_tokens(provider, messages, mode, kw.get("tools"))
     try:
         budget, thinking = plan_budget(prompt, max_tokens, mode)
     except ContextBudgetError as e:
@@ -329,10 +350,10 @@ def _complete_in_budget(provider, role: Role, messages: list[dict], temperature:
     if thinking != mode:
         _emit_info("thinking_skipped", role=role, prompt_tokens=prompt, limit=config.LLM_CONTEXT)
     comp = provider.complete(messages, temperature, budget, thinking=thinking, **kw)
-    if thinking != "off" and (comp.finish_reason == "length" or not comp.text.strip()):
+    if thinking != "off" and (comp.finish_reason == "length" or comp.empty):
         _emit_info("retry_without_thinking", role=role, finish_reason=comp.finish_reason, max_tokens=budget,
                    tokens_out=comp.tokens_out, thinking_chars=len(comp.thinking), answer_chars=len(comp.text))
-        prompt = _prompt_tokens(provider, messages, "off")   # the template can differ by a few tokens
+        prompt = _prompt_tokens(provider, messages, "off", kw.get("tools"))   # the template can differ by a few tokens
         first = comp
         comp = provider.complete(messages, temperature, plan_budget(prompt, max_tokens, "off")[0], thinking="off",
                                  **kw)
@@ -349,10 +370,23 @@ def _complete_in_budget(provider, role: Role, messages: list[dict], temperature:
 def complete(role: Role, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 4096,
              sample_idx: int = 0, kind: str = "text") -> str:
     """`kind` (json | patch | text) selects the thinking mode; see config.thinking_for."""
+    return _complete(role, messages, temperature, max_tokens, sample_idx, kind).text
+
+
+def complete_with_tools(role: Role, messages: list[dict], tools: list[dict], *, temperature: float = 0.2,
+                        max_tokens: int = 4096, sample_idx: int = 0, kind: str = "text") -> Completion:
+    """Like complete(), but offers tools and returns the whole Completion. The caller reads tool_calls; nothing
+    is executed. Used only for agent.edit_tool."""
+    return _complete(role, messages, temperature, max_tokens, sample_idx, kind, tools)
+
+
+def _complete(role: Role, messages: list[dict], temperature: float, max_tokens: int, sample_idx: int, kind: str,
+              tools: list[dict] | None = None) -> Completion:
     cfg = role_config(role)
     thinking, sampling = config.thinking_for(kind), config.sampling_for(cfg.model)
     temperature = sampling.pop("temperature", temperature)
-    key = _cache_key(cfg, messages, temperature, max_tokens, sample_idx, thinking=thinking, sampling=sampling)
+    key = _cache_key(cfg, messages, temperature, max_tokens, sample_idx, thinking=thinking, sampling=sampling,
+                     tools=tools)
     t0 = time.time()
     cached = False
     comp = _cache_get(key) if config.LLM_CACHE else None
@@ -366,6 +400,8 @@ def complete(role: Role, messages: list[dict], *, temperature: float = 0.2, max_
         comp = None
         # unset = the old call, without the arguments
         kw: dict = {"sampling": sampling} if sampling else {}
+        if tools:
+            kw["tools"] = tools
         for _ in range(3):
             try:
                 if config.LLM_CONTEXT:
@@ -384,7 +420,7 @@ def complete(role: Role, messages: list[dict], *, temperature: float = 0.2, max_
                 break
             budget *= 2
         assert comp is not None
-        if not comp.text.strip():
+        if comp.empty:
             _emit_call(role, cfg.model, comp.tokens_in, comp.tokens_out, time.time() - t0, False,
                        error=f"empty response (finish_reason={comp.finish_reason})")
             raise LLMError(f"{role} model {cfg.model} returned an empty response")
@@ -404,7 +440,7 @@ def complete(role: Role, messages: list[dict], *, temperature: float = 0.2, max_
         "thinking_chars": len(comp.thinking), "model_s": comp.model_s, "prompt_tps": comp.prompt_tps,
         "output_tps": comp.output_tps or (comp.tokens_out / latency if latency > 0 else None)}
     _emit_call(role, cfg.model, comp.tokens_in, comp.tokens_out, latency, cached, cache_key=key[:12], **extra)
-    return comp.text
+    return comp
 
 
 def _emit_call(role, model, tin, tout, latency, cached, error: str | None = None, cache_key: str = "",

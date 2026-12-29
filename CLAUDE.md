@@ -27,7 +27,8 @@ No deadline. Reliability beats features. An honest result beats an impressive on
   saved runs still load.
 - Every external call has a timeout. Every stage emits events.
 - No LangChain, LangGraph or LlamaIndex. No function-calling APIs. Models return text or JSON that
-  we parse.
+  we parse. One exception: with `HARNESS_EDIT_FORMAT=tool` (default `text`) PATCH offers one tool,
+  `edit_file`. Its calls become `EditBlock`s. Never run any other tool a model asks for.
 - Simple, explicit code. LF line endings. Never commit `.env`, model files or `runs/`.
 - Every new behaviour has a flag that is OFF by default. All flags off = the old pipeline, except
   that hints are gone.
@@ -107,7 +108,8 @@ and the thinking mode in `run_config`.
 | Step | State | Commit | Notes |
 |---|---|---|---|
 | S0 archive, remove hints, script audit | done | `git log --grep "^S0:"` | Hints out of all prompts. `dev100`: 100 of 194 eligible. Audit in `results/repro_audit.md`: 1 of 14 scripts right, 9 wrong, 4 with no failure; of the 8 our check accepted, 1 was right |
-| S1 models and smoke test (GATE) | done, at GATE | `git log --grep "^S1:"` | Usable PATCH edits on 5 dev prompts: qwen7b 4/5; ornith9b 3/5 thinking off, 2/5 on (6144), 2/5 on (12288). moe35b stopped: Windows ran out of memory. See `results/s1/` |
+| S1 models and smoke test (GATE) | done, at GATE | `git log --grep "^S1:"` | Usable PATCH edits on 5 dev prompts: qwen7b 4/5; ornith9b 3/5 thinking off, 2/5 on (6144), 2/5 on (12288). moe35b: see S1b. See `results/s1/` |
+| S1b edit tool, 10 dev prompts, moe35b retry | done | `git log --grep "^S1b:"` | Usable PATCH edits on 10 dev prompts: ornith9b `text` 6/10, ornith9b `tool` 6/10, qwen7b `text` 6/10. By the fixed rule ornith9b keeps `text`, thinking off. moe35b on hold. See `results/s1/dev_compare_s1b.md` |
 | S2 failure labels and baselines (GATE) | todo | | |
 | S3 same-prompt patch test (GATE) | todo | | |
 | D1 retrieval v2 | todo | | |
@@ -158,3 +160,17 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - Post hoc, before any graded result: on 2026-12-29 the parser began to accept a closing `>>>>>>>` without
   REPLACE, after an ornith9b reply was lost to it. This applies to every model, qwen7b included.
 - `LLM_SAMPLING` overrides the temperature a caller asks for. S3 asks for 0.2 and 0.7, so decide there which wins.
+- `moe35b` is on hold, not dropped (S1b). With direct I/O (`LLAMA_LOAD=dio`) on django-17051:
+  `--n-cpu-moe 23` ran at 35.6 to 39.7 tokens/s with at least 0.7 GB of Windows RAM free; 22 ran at 36.5 to 40.1 with
+  at least 1.0 GB. Speed passed, RAM did not. The planned 9 GB limit was not applied (WSL still had 11 GB) and VS Code
+  was open, so the test did not run under the intended conditions. The rule stays: above 8 tokens/s, and at least
+  1.5 GB of Windows RAM free. `scripts/check_moe.sh` decides once, before S3; if it fails, `moe35b` is dropped for good.
+- S1b edit tool: ornith9b made exactly one `edit_file` call in all 10 replies and asked for no other tool. It was never
+  cut off and used a mean of 10 s of model time against 57 s for `text`, but 4 edits did not apply: twice the wrong
+  file, twice `old_text` that is not in the file. The flag stays, default `text`. One reply per prompt, so this is a
+  small sample.
+- S3 sampling is settled: each model uses its own recommended settings for all 4 samples (through `LLM_SAMPLING`), and
+  qwen7b keeps 0.2 then 0.7.
+- The dev prompt of django-15388 needed a second build: qwen7b's PLAN replies ran to the token limit the first time.
+- `.env` now points both roles at llama-server (port 8080, alias `qwen7b`). It does not set `LLM_CONTEXT`; the
+  Phase 4 runs must.

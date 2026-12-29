@@ -88,12 +88,16 @@ HARNESS_LINT: bool = _env("HARNESS_LINT", "0") == "1"
 HARNESS_FOCUS: bool = _env("HARNESS_FOCUS", "0") == "1"
 HARNESS_SAMPLES: int = int(_env("HARNESS_SAMPLES", "1"))
 HARNESS_SBFL: bool = _env("HARNESS_SBFL", "0") == "1"
+# How PATCH asks for edits: SEARCH/REPLACE text blocks, or the edit_file tool (agent/edit_tool.py)
+HARNESS_EDIT_FORMAT: str = _env("HARNESS_EDIT_FORMAT") or "text"
+if HARNESS_EDIT_FORMAT not in ("text", "tool"):
+    raise ValueError(f"HARNESS_EDIT_FORMAT must be text or tool, not {HARNESS_EDIT_FORMAT!r}")
 
 
 def run_config() -> dict:
     """Flags and model ids, recorded on every run so results can be attributed."""
     return {"HARNESS_LINT": HARNESS_LINT, "HARNESS_FOCUS": HARNESS_FOCUS, "HARNESS_SAMPLES": HARNESS_SAMPLES,
-            "HARNESS_SBFL": HARNESS_SBFL, "LLM_THINKING": LLM_THINKING,
+            "HARNESS_SBFL": HARNESS_SBFL, "HARNESS_EDIT_FORMAT": HARNESS_EDIT_FORMAT, "LLM_THINKING": LLM_THINKING,
             "LLM_THINKING_JSON": thinking_for("json"), "LLM_THINKING_PATCH": thinking_for("patch"),
             "LLM_SAMPLING": LLM_SAMPLING, "LLM_CONTEXT": LLM_CONTEXT,
             "LLM_THINK_TOKENS": LLM_THINK_TOKENS, "MAX_ATTEMPTS": MAX_ATTEMPTS, "planner_model": role_config("planner").model,

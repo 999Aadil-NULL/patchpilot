@@ -16,7 +16,8 @@ import sys
 import time
 
 SEED = 2027
-SIZE = 5
+SIZE = 5    # drawn in S1
+MORE = 5    # added in S1b, from what the first draw left; the first 5 stay the same
 
 
 def pick_ids() -> list[str]:
@@ -28,7 +29,7 @@ def pick_ids() -> list[str]:
     while True:  # redraw until at least two repos are covered
         got = rng.sample(ids, SIZE)
         if len({get_issue(i).repo for i in got}) >= 2:
-            return got
+            return got + rng.sample([i for i in ids if i not in got], MORE)
 
 
 def main() -> int:

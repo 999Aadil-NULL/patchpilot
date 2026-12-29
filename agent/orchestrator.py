@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from agent import config, llm, prompts
+from agent import config, edit_tool, llm, prompts
 from agent.config import CACHE_DIR
 from agent.dataset import get_issue
 from agent.guards import describe_errors, syntax_check
@@ -338,7 +338,9 @@ class Orchestrator:
         for a in self.state.attempts:
             lines = [f"### Attempt {a.n}"]
             if a.edits:
+                tool = config.HARNESS_EDIT_FORMAT == "tool"
                 lines.append("Edits:\n" + "\n".join(
+                    f"path: {e.file_path}\nold_text:\n{e.search}\nnew_text:\n{e.replace}" if tool else
                     f"FILE: {e.file_path}\n<<<<<<< SEARCH\n{e.search}=======\n{e.replace}>>>>>>> REPLACE"
                     for e in a.edits)[:6000])
             if a.apply_errors:
@@ -361,17 +363,18 @@ class Orchestrator:
         att = Attempt(n=n)
         repro_summary = self.state.repro_base.failure_summary if self.state.repro_base else ""
         messages = [
-            {"role": "system", "content": prompts.PATCH_SYSTEM},
+            {"role": "system", "content": prompts.patch_system(config.HARNESS_EDIT_FORMAT)},
             {"role": "user", "content": prompts.patch_user(self.issue, plan, self.patch_context,
-                                                           self.state.repro_script, repro_summary, self._history())},
+                                                           self.state.repro_script, repro_summary, self._history(),
+                                                           config.HARNESS_EDIT_FORMAT)},
         ]
         if config.HARNESS_SAMPLES > 1:
             return self._sampled_attempt(n, plan, messages)
         temperature = 0.2 if n == 1 else 0.5
-        text = llm.complete("coder", messages, temperature=temperature, max_tokens=8192, kind="patch")
-        self._apply(text, att)
+        reply = self._ask_for_patch(messages, temperature)
+        self._apply(reply, att)
         if config.HARNESS_LINT and att.edits and not att.apply_errors:
-            self._lint_gate(att, messages, text, temperature)
+            self._lint_gate(att, messages, reply, temperature)
         att.diff = self.sb.diff()
         self.ev("result", attempt=n, n_edits=len(att.edits), apply_errors=att.apply_errors, diff=att.diff)
         self.ev("end", attempt=n)
@@ -409,12 +412,12 @@ class Orchestrator:
         att = Attempt(n=n)
         if temperature is None:
             temperature = 0.2 if i == 0 else 0.7
-        text = llm.complete("coder", messages, temperature=temperature, max_tokens=8192, sample_idx=i, kind="patch")
-        self._apply(text, att)
+        reply = self._ask_for_patch(messages, temperature, sample_idx=i)
+        self._apply(reply, att)
         applied = not att.apply_errors
         lint_clean = True
         if config.HARNESS_LINT and att.edits and applied:
-            lint_clean = self._lint_gate(att, messages, text, temperature)
+            lint_clean = self._lint_gate(att, messages, reply, temperature)
         att.diff = self.sb.diff()
         if not att.diff.strip() and not att.apply_errors:
             att.apply_errors = ["Edits produced no change to the code."]
@@ -465,17 +468,37 @@ class Orchestrator:
         self.ev("end", attempt=n)
         return chosen
 
-    def _apply(self, text: str, att: Attempt) -> None:
+    def _ask_for_patch(self, messages: list[dict], temperature: float, **kw) -> llm.Completion:
+        """One PATCH reply, as SEARCH/REPLACE text or as edit_file calls (HARNESS_EDIT_FORMAT)."""
+        kw = dict(temperature=temperature, max_tokens=8192, kind="patch", **kw)
+        if config.HARNESS_EDIT_FORMAT == "tool":
+            return llm.complete_with_tools("coder", messages, edit_tool.TOOLS, **kw)
+        return llm.Completion(text=llm.complete("coder", messages, **kw))
+
+    def _apply(self, reply: llm.Completion, att: Attempt) -> None:
         """Parse the coder's reply and apply it to the tree, recording edits and errors on the attempt."""
         assert self.sb is not None
-        att.edits = [e for e in parse_edits(text) if not is_test_path(e.file_path) and e.file_path != "repro_issue.py"]
-        if not att.edits:
+        tool = config.HARNESS_EDIT_FORMAT == "tool"
+        problems: list[str] = []
+        if tool:
+            edits, problems, ignored = edit_tool.to_edits(reply.tool_calls, reply.finish_reason == "length")
+            if ignored:
+                self.ev("info", message="tool_calls_ignored", attempt=att.n, tools=ignored)
+        else:
+            edits = parse_edits(reply.text)
+        att.edits = [e for e in edits if not is_test_path(e.file_path) and e.file_path != "repro_issue.py"]
+        if not att.edits and tool:
+            att.apply_errors = problems + ["No usable edit_file call in your response (test files and repro_issue.py "
+                                           "cannot be edited, and no other tool exists)."]
+        elif not att.edits:
             att.apply_errors = ["No valid edit blocks found in your response (test files and repro_issue.py "
                                 "cannot be edited). Use the exact FILE/SEARCH/REPLACE format."]
         else:
-            att.apply_errors = apply_edits(self.sb, att.edits)
+            att.apply_errors = problems + apply_edits(self.sb, att.edits)
+        if tool:
+            att.apply_errors = [e.replace("SEARCH block", "old_text") for e in att.apply_errors]
 
-    def _lint_gate(self, att: Attempt, messages: list[dict], text: str, temperature: float) -> bool:
+    def _lint_gate(self, att: Attempt, messages: list[dict], reply: llm.Completion, temperature: float) -> bool:
         """Compile the edited files. On failure give the coder ONE repair turn, which is not a new attempt.
 
         Returns False when the result still does not compile.
@@ -485,10 +508,10 @@ class Orchestrator:
         if not errors:
             return True
         self.ev("info", message="lint_fail", attempt=att.n, errors=errors)
-        repair = prompts.lint_repair_user(describe_errors(self.sb, errors))
-        fixed = llm.complete("coder", messages + [{"role": "assistant", "content": text},
-                                                  {"role": "user", "content": repair}],
-                             temperature=temperature, max_tokens=8192, kind="patch")
+        repair = prompts.lint_repair_user(describe_errors(self.sb, errors), config.HARNESS_EDIT_FORMAT)
+        said = (edit_tool.as_messages(reply.text, reply.tool_calls) if config.HARNESS_EDIT_FORMAT == "tool"
+                else [{"role": "assistant", "content": reply.text}])
+        fixed = self._ask_for_patch(messages + said + [{"role": "user", "content": repair}], temperature)
         self.sb.reset()
         self._apply(fixed, att)
         if att.apply_errors:
