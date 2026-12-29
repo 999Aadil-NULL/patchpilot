@@ -218,8 +218,8 @@ flipped one passes after the real fix.
 | Grade | When | Effect |
 |---|---|---|
 | STRONG | 1 to 6 pass | can reject patches, starts TRACE |
-| WEAK | 1 to 4 pass, but check 5 or 6 fails | shown in prompts as a hint; cannot reject a patch |
-| NONE | otherwise, after 2 rewrites | fallback route |
+| WEAK | 1 to 4 pass, and exactly one of 5 and 6 fails | shown in prompts as a hint; cannot reject a patch |
+| NONE | otherwise (including when 5 and 6 both fail), after 2 rewrites | fallback route |
 
 **If the script never ran a function that retrieval picked,** trust the script: add the functions it
 did run to the candidates and emit `retrieval_mismatch`.
@@ -336,7 +336,7 @@ variants, and a patch that special-cases `'aadil\n'` must be flagged.
 ## D6. Final comparison and README
 
 Run `eval20` once per row, adding one part at a time, with the model chosen in S3:
-B2 (all off), + D1, + D2, + D3, + D4 and D5.
+B2 (all off), + D2, + D1, + D3, + D4 and D5.
 
 Report per row: resolved, failure labels, result labels, correct but rejected, mean time. State that
 20 issues is too few for small differences to mean anything, and list every post hoc change.
