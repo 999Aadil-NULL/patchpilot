@@ -40,7 +40,8 @@ start_server() {   # keeps the server up: if it exits before stop_server, it is 
   rm -f "$SCRATCH/stop"
   ( while [ ! -f "$SCRATCH/stop" ]; do
       scripts/llama.sh "$1" >> "$SCRATCH/server_$1.log" 2>&1
-      [ -f "$SCRATCH/stop" ] || { log "$1: server exited (code $?), restarting in 5 s"; sleep 5; }
+      code=$?
+      [ -f "$SCRATCH/stop" ] || { log "$1: server exited (code $code), restarting in 5 s"; sleep 5; }
     done ) 9>&- &
   SUP=$!
 }
