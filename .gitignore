@@ -5,4 +5,7 @@ __pycache__/
 .pytest_cache/
 runs/
 cache/
-data/
+data/*
+!data/eval20.json
+!data/dev100.json
+docs/PROMPTS-phase3.md

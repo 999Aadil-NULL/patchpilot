@@ -1,0 +1,143 @@
+# CLAUDE.md: PatchPilot, Phase 4
+
+PatchPilot is an autonomous agent for real GitHub issues (SWE-bench Lite). It runs on one laptop:
+RTX 4060 with 8 GB VRAM, 16 GB system RAM, WSL2. Phase 3 (test-time scaling) is paused at T1; its
+spec is in `docs/CLAUDE-phase3.md`.
+
+**Phase 4 goal:** a stronger local model, plus a pipeline that uses evidence from running the code.
+The stage designs are in `docs/DESIGN.md`. The step prompts are in `PROMPTS.md`.
+
+No deadline. Reliability beats features. An honest result beats an impressive one.
+
+## 1. How to work here (read every time)
+
+1. Do only the step named in the prompt. Read the matching section of `docs/DESIGN.md` first.
+2. Implement, run the step's acceptance check, then commit as `<step id>: <short summary>`.
+   Update section 6 of this file in the same commit.
+3. If a check fails or something is unclear, stop. Do not commit. Report what happened.
+4. **At a GATE, stop and report. Do not start the next step until the human says so.**
+5. End every step with: what changed, check results, surprises, and what was NOT tested live.
+6. Long jobs: make them resumable, confirm the first item completes, then give the human the exact
+   command and a duration projected from that item. Do not wait in a polling loop.
+7. Do not edit sections 1 to 5 unless asked. Section 7 is append-only.
+8. Ask before pushing to GitHub, deleting models, or removing Docker images.
+
+**Code rules**
+- Cross-module data goes through `agent/schemas.py`. Only add optional fields with defaults, so old
+  saved runs still load.
+- Every external call has a timeout. Every stage emits events.
+- No LangChain, LangGraph or LlamaIndex. No function-calling APIs. Models return text or JSON that
+  we parse.
+- Simple, explicit code. LF line endings. Never commit `.env`, model files or `runs/`.
+- Every new behaviour has a flag that is OFF by default. All flags off = the old pipeline, except
+  that hints are gone.
+- Anything important is enforced by code, not only requested in a prompt.
+
+## 2. Integrity rules (non-negotiable)
+
+- The agent pipeline must NEVER read `patch`, `test_patch`, `FAIL_TO_PASS`, `PASS_TO_PASS` or
+  `hints_text`.
+- Only `agent/oracle.py` and offline scoring scripts (run after the agent has finished) may read
+  gold data. Nothing under `agent/` except `oracle.py` may import a scoring script. A unit test
+  enforces this.
+- Two issue sets, never mixed:
+  - `data/eval20.json`: final comparisons only. Never tune anything on it.
+  - `data/dev100.json`: development. All tuning happens here.
+- Fix decision rules before seeing results. Record any later change in section 7 as post hoc.
+- With 20 issues, one issue is 5 points. Always report counts (3/20), never only percentages.
+
+## 3. Pipeline
+
+```
+RETRIEVE -> PLAN -> REPRODUCE -> TRACE -> [DIAGNOSE -> LOOK UP -> WRITE -> RUN] x<=3 -> CHECK -> ORACLE -> HUMAN
+                        |                     ^
+                        +-- no good script ---+   (skips TRACE; result can only be "low confidence")
+```
+
+One model, called fresh at each state. It remembers nothing between calls, so code must pass
+forward whatever the next state needs.
+
+**Result labels, set by code and never by the model.** They start in D2. Runs without `HARNESS_REPRO=flip` keep
+reporting the old "agent-verified" and "regression only" fields.
+
+| Label | Requirements |
+|---|---|
+| `verified` | STRONG script failed before the patch and passes after it, at least one related test file ran, and no test newly fails |
+| `low_confidence` | A patch applied and nothing newly fails, but there is no STRONG script or no related test was found. Store `checks_run`, so the reviewer sees what was and was not checked |
+| `failed` | Anything else |
+
+With `flip` on, only the human may excuse a newly failing test. The model may say it looks expected;
+that is shown to the reviewer and does not change the label.
+
+## 4. Flags
+
+| Flag | Values | Step |
+|---|---|---|
+| `HARNESS_RETRIEVAL` | `v1` / `v2` | D1 |
+| `HARNESS_REPRO` | `v1` / `flip` | D2 |
+| `HARNESS_TRACE` | `0` / `1` (needs `flip`) | D3 |
+| `HARNESS_PATCH` | `v1` / `steps` | D4 |
+| `HARNESS_BEHAVIOR` | `0` / `1` (needs `flip`) | D5 |
+
+Older flags stay as they are: `HARNESS_LINT`, `HARNESS_FOCUS`, `HARNESS_SAMPLES`, `HARNESS_SBFL`.
+Phase 4 runs use `LINT=1 FOCUS=0 SAMPLES=1 SBFL=0 MAX_ATTEMPTS=3`. Record all flags, the model alias
+and the thinking mode in `run_config`.
+
+## 5. Environment
+
+- WSL2 Ubuntu, Python 3.11, `uv`. The project lives on the Linux filesystem.
+- Runs are strictly sequential. Serve one model at a time.
+- Models live in `~/models`, outside the repo.
+- `cache/repos/<instance_id>/` holds host copies of the repos. Instance containers use old Python
+  versions (3.6 to 3.9), so any code run inside them must be valid Python 3.6, standard library only.
+- `.env` overrides the defaults in code. When a step changes a setting, change it in `.env` too, but
+  never print the file: it holds a real API key.
+- Never run `docker system prune -a`: it deletes the SWE-bench images.
+- Tests: `uv run pytest -q`. One issue: `uv run python -m scripts.run_one --instance <id>`.
+  Batch: `uv run python -m scripts.run_batch --help`.
+
+| Alias | Model | File size | Used for |
+|---|---|---|---|
+| `qwen7b` | Qwen2.5-Coder-7B-Instruct Q4_K_M | already installed | old baseline |
+| `ornith9b` | `ornith-ai/Ornith-1.5-9B-GGUF` Q4_K_M | 5.78 GB | main candidate |
+| `moe35b` | `anik-jha/Qwen3.6-35B-A3B-coding-reap50-GGUF` Q4_K_M | 11.4 GB | patch-writing test |
+
+## 6. Status (Claude Code keeps this current)
+
+| Step | State | Commit | Notes |
+|---|---|---|---|
+| S0 archive, remove hints, script audit | todo | | |
+| S1 models and smoke test (GATE) | todo | | |
+| S2 failure labels and baselines (GATE) | todo | | |
+| S3 same-prompt patch test (GATE) | todo | | |
+| D1 retrieval v2 | todo | | |
+| D2 flipped reproduction (GATE) | todo | | |
+| D3 trace walk | todo | | |
+| D4 patch in steps | todo | | |
+| D5 before/after check | todo | | |
+| D6 final comparison and README | todo | | |
+
+After S3 the human decides the order of D1 and D2 from the S2 labels.
+
+**Earlier results.** The prompts included `hints_text` whenever an issue had it: 9 of 13 issues in v1
+and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, sympy-12481) had none.
+- v1: 0/12 resolved, gold file among the candidates 9/13, valid script 8/13.
+- v2: 1/4 resolved (`django__django-11099`).
+- Phase 3 pool, 9 of 20 issues done (tag `v3-baseline`): first sample correct 0/9, any of 8 correct
+  2/9, selector 1/9, valid script 6/9.
+- In that pool the script rejected both correct patches (django-11099, sympy-12481), and the only two
+  candidates that passed a script (django-14016) were wrong.
+
+## 7. Gotchas and decisions (append-only)
+
+- Ollama silently cuts prompts that exceed its context. llama-server is used from Phase 4 on.
+- `llm.py` raises `max_tokens` to a floor (16384 in code, 4096 in the current `.env`) and doubles it on
+  truncation. That can exceed the context. S1 replaces it.
+- "Valid" scripts were not always about the bug: on django-11099 the script died on a setup
+  `RuntimeError` before and after the patch, so a correct patch was rejected.
+- Saved runs from before H1 lack `verification_mode`. No script means regression only.
+- The gold patches of `psf__requests-2317` and `psf__requests-1963` fail our gold check. Exclude both.
+- `docs/PROMPTS-phase3.md` is a raw chat log. It stays out of git.
+- Importing sympy under a line tracer costs about 440,000 events, and Django setup about 45,000
+  (measured on recent versions). Trace only after setup.
+- This machine stalls when swap is full. Do not trust single timings.

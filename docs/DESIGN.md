@@ -1,0 +1,350 @@
+# PatchPilot Phase 4 design
+
+Read only the section for the step you are doing. The rules in `CLAUDE.md` always apply.
+
+---
+
+## S0. Archive, remove hints, script audit
+
+**Hints.** SWE-bench's `hints_text` holds later discussion from the issue and can reveal the fix.
+- Remove it from `prompts._issue_block` and stop filling it in `dataset.get_issue`. Keep the schema
+  field, so old runs still load.
+- Test: an instance with non-empty hints produces prompts that do not contain them.
+- Report which past instances had non-empty hints, including `django__django-11099`.
+- README, Results section: say that earlier prompts included `hints_text` when the issue had it (9 of 13
+  issues in v1, 6 of 9 in the pool), and that the issues with a correct patch had none.
+
+**Script audit.** Write `scripts/audit_repro.py`, which creates `results/repro_audit.md` from the
+saved runs and pools. For each issue: id, first 300 characters of the issue, the final script, the
+last 15 lines of its output on the unpatched code, and an empty `mark:` field. The human fills in
+`right`, `wrong` or `no_failure`. Do not guess the marks.
+
+**Development set.** Write `scripts/build_dev.py`, which creates `data/dev100.json`: 100 SWE-bench
+Lite issues from the same five repos, seed 2027, excluding every id in `eval20.json`, every id in
+any saved run, `psf__requests-2317` and `psf__requests-1963`. If fewer than 100 qualify, use all of them
+and report the number.
+
+**.gitignore.** Replace `data/` with these lines (git cannot re-include a file inside an ignored folder):
+```
+data/*
+!data/eval20.json
+!data/dev100.json
+docs/PROMPTS-phase3.md
+```
+
+---
+
+## S1. Models and smoke test (GATE)
+
+**llama.cpp**
+- Install it in WSL with CUDA from the official `ggml-org/llama.cpp` repo: a release build if a
+  CUDA one exists for Linux, otherwise build from source. Do not pipe third-party install scripts
+  into a shell. Record the commit or release in `CLAUDE.md` section 7.
+- `scripts/llama.sh <qwen7b|ornith9b|moe35b>` starts `llama-server` on port 8080 with `--alias` set
+  to that name. Check every flag against `llama-server --help` first, because names change.
+
+| Alias | Context | GPU placement |
+|---|---|---|
+| `qwen7b` | 32768 | all layers |
+| `ornith9b` | 49152 if at least 700 MB of VRAM stays free, else 40960, else 32768 | all layers |
+| `moe35b` | 32768 | all layers, with the experts of the first N layers on the CPU (`--n-cpu-moe N`). Lower N until about 700 MB of VRAM is left |
+
+  All three: flash attention, `q8_0` KV cache, one slot, `--jinja`, no vision file.
+- `qwen7b`: reuse the Ollama file if it loads. `ollama show qwen2.5-coder:7b --modelfile` prints
+  its path on the `FROM` line. Download a copy only if it does not load.
+
+**`llm.py` changes**
+- New setting `LLM_CONTEXT`. Never send a request where prompt + `max_tokens` exceeds it. Use the
+  server's tokenizer endpoint for the count if it has one; otherwise keep a 10% margin.
+- When `LLM_CONTEXT` is set, this budget replaces the floor and the doubling:
+  - `max_tokens` = the caller's answer budget, plus `LLM_THINK_TOKENS` (default 6144) if thinking is on.
+  - If it does not fit, reduce the thinking part first. If less than 2,048 is left for thinking, send
+    the request with thinking off and emit `thinking_skipped`.
+  - If less than 2,048 is left for the answer, raise a clear error and emit an event.
+  - If a reply stops because of length, or its content is empty, retry once with thinking off and emit
+    `retry_without_thinking`. Never cache a cut-off reply.
+  - If the server has a flag that limits thinking to N tokens, set it to `LLM_THINK_TOKENS`.
+- Thinking may arrive in a separate field (`reasoning_content`). Read it, log its length, and never mix
+  it into the answer.
+- `LLM_TIMEOUT_S` = 900, in the code and in `.env`. After a timeout, retry once at most. Keep the
+  existing retries for connection errors and rate limits.
+- `run_batch`: add `--timeout-min` (default 40, use 90 for Phase 4 runs).
+- New setting `LLM_THINKING=on|off|default`, sent as `chat_template_kwargs.enable_thinking`. The
+  Ornith model card does not document an off switch, so test whether it has any effect and report.
+- Add the thinking mode and `LLM_CONTEXT` to the cache key. Existing cache entries must stay valid
+  when neither is set.
+- If a reply contains `<think>...</think>` in its content, remove it before parsing.
+- Record in the `llm_call` event: thinking tokens if known, finish reason, tokens per second.
+
+**Smoke test.** For each model: 3 short completions, one `complete_json`, and one real saved PATCH
+prompt. Report load time, VRAM, RAM, tokens per second for prompt and output, and truncations.
+- `ornith9b`: thinking on and off, with Docker running.
+- `moe35b`: with Docker stopped. If it swaps heavily or generates fewer than 4 tokens per second,
+  report that and do not try to work around it.
+
+**GATE.**
+
+---
+
+## S2. Failure labels and baselines (GATE)
+
+Save the exact message list of every PATCH call to `runs/<run_id>/prompts/patch_<n>.json`.
+Also save every state's input and output to `runs/<run_id>/states/`. This is future training data.
+
+**`run_batch`:** add `--ids-file` (for `data/eval20.json`). Without it, behaviour does not change.
+
+**`scripts/label_failures.py`** (offline; reads gold data after the run). One label per issue, the
+first that applies:
+
+| Label | Meaning |
+|---|---|
+| `resolved` | official grading passes |
+| `wrong_file` | no gold file among the candidate files |
+| `code_not_shown` | a gold file was found, but some lines to edit are missing from the PATCH prompt |
+| `not_applied` | the lines were shown, but no attempt applied cleanly |
+| `wrong_fix` | a patch applied, but grading fails |
+
+Also record: script valid or not, agent-verified (old rule), script or tests rejected a correct patch,
+script passed a wrong patch, PATCH prompt tokens, wall time. Result labels do not exist until D2.
+
+To find the lines to edit: split each gold hunk into groups of changed lines. For a group with
+removed lines, those lines must appear in the prompt. For a pure insertion, the nearest non-blank
+line above it must appear, or the line below if the insertion starts the file. Compare with trailing
+spaces removed, and require the file path in the prompt too. Put this logic in `scripts/gold_lines.py`,
+so D1 can reuse it. Test it on removed lines, a pure insertion, and a hunk with two separate changes.
+
+Tests: one fake run per label, plus a check that nothing under `agent/` except `oracle.py` imports
+this script.
+
+**Baselines on `eval20`:** B1 = `qwen7b`, B2 = `ornith9b` with the thinking mode the human chose.
+Same flags (`CLAUDE.md` section 4). Report one table: labels per model, and both models side by side
+per issue.
+
+**GATE.**
+
+---
+
+## S3. Same-prompt patch test (GATE)
+
+Question: is the MoE really better at writing patches? Everything except the patching model stays
+the same.
+
+`scripts/replay_patch.py` has two separate phases, because the MoE and Docker do not fit in memory
+together:
+1. `generate --model <alias>`: for each `eval20` issue, take the attempt-1 PATCH prompt saved in B2
+   and send it 4 times (`sample_idx` 0 to 3; temperature 0.2 for the first, 0.7 for the rest). Save
+   the raw replies. **Needs no Docker.**
+2. `grade`: apply each reply, remove duplicate diffs, grade with the oracle. **Needs no model.**
+
+Both phases are resumable. Run `generate` for `qwen7b`, `ornith9b` and `moe35b`.
+
+Report per model: issues solved by sample 0, issues solved by any of 4, clean-apply rate,
+truncations, seconds per reply. Report separately the issues where the lines to edit were visible
+in the prompt, because no model can fix code it was not shown.
+
+**Decision rule, fixed now:** use `moe35b` for WRITE only if it solves at least 3 more issues than
+`ornith9b` (any of 4) and averages under 10 minutes per reply. Otherwise use `ornith9b` everywhere.
+
+**GATE.**
+
+---
+
+## D1. Retrieval v2 (`HARNESS_RETRIEVAL=v2`)
+
+Losses in v1: BM25 sees only paths and symbol names; only the first 1,000 characters of a chunk are
+embedded; module constants and class attributes after the first method are in no chunk.
+
+1. **Full coverage.** Every non-blank line of a non-test `.py` file belongs to a chunk. Add a
+   `module` chunk for leftover top-level lines and a `class` chunk for leftover class-body lines.
+   Test this on a real repo.
+2. **Search bodies.** BM25 over whole chunks: path, symbol, body. Split identifiers on `_` and on
+   case changes, and keep the original too.
+3. **Embed whole chunks.** Split long chunks into overlapping windows of up to 1,000 characters. A
+   chunk's score is its best window. Always return the whole function, never a window.
+4. **Combine.** Embed only the top 200 BM25 chunks, then merge the two rankings with reciprocal rank
+   fusion (k = 60).
+5. Files and lines named in an issue traceback go first.
+6. PLAN runs after retrieval and sees the retrieved code. The search query uses only the issue text and
+   the identifiers in it, not the plan's search terms. With `v1`, the old order stays.
+7. Symbol maps are cached by issue id only. Add the retrieval version to the cache key, so `v2` never
+   loads `v1` data.
+
+Fill the prompt up to a fixed budget of 6,000 tokens (`RETRIEVAL_TOKENS`), best chunks first.
+
+**Offline test, no Docker and no LLM.** `scripts/eval_retrieval.py` on `dev100`, with repos checked
+out at each base commit in `cache/dev_repos`. Compare v1 without its LLM steps against v2 at the same
+token budget. Score: gold file found, gold function found, all lines to edit visible.
+**Accept v2 if** "all lines to edit visible" improves on `dev100`. Report counts for both.
+
+---
+
+## D2. Flipped reproduction (`HARNESS_REPRO=flip`)
+
+Writing a script that fails on purpose is hard for a small model. Ask it to demonstrate the bug, and
+let code do the flip.
+
+**The model returns** two code parts and three fields:
+- `SETUP`: imports, settings and anything else needed before the bug (for Django,
+  `settings.configure()` and `django.setup()`)
+- `BODY`: the code that shows the bug. It ends by setting a variable `got`, and marks its main input as
+  `INPUT = <literal>  # INPUT` when the bug depends on a simple value
+- `BUGGY`: the literal that `got` equals today
+- `EXPECTED`: the literal it should equal after a fix
+- `QUOTE`: the exact sentence in the issue that supports `EXPECTED`
+
+If the bug is an exception, the body catches it and stores its type name in `got`.
+
+**Code builds two scripts** from SETUP + BODY by adding one last line:
+```python
+assert got == BUGGY, repr(got)     # CHECK   -> passing script
+assert got == EXPECTED, repr(got)  # CHECK   -> flipped script
+```
+
+Example (django-11099), already tested on a copy of that validator: `INPUT = 'aadil\n'`, `BUGGY = "accepted"`,
+`EXPECTED = "rejected"`. The passing script passes on the buggy code, the flipped one fails, and the
+flipped one passes after the real fix.
+
+**Checks, in order**
+1. `BUGGY != EXPECTED`, and both parse as Python literals.
+2. The passing script exits 0 on the base commit.
+3. The flipped script fails with `AssertionError` on the CHECK line, not anywhere else.
+4. At least one non-test repo function was called while BODY ran. Calls during SETUP do not count, and
+   neither does code that runs because of an import inside BODY.
+5. `QUOTE` appears in the issue text, ignoring whitespace differences.
+
+| Grade | When | Effect |
+|---|---|---|
+| STRONG | 1 to 5 pass | can reject patches, starts TRACE |
+| WEAK | 1 to 4 pass | shown in prompts as a hint; cannot reject a patch |
+| NONE | otherwise, after 2 rewrites | fallback route |
+
+**If the script never ran a function that retrieval picked,** trust the script: add the functions it
+did run to the candidates and emit `retrieval_mismatch`.
+
+**Fallback route (NONE or WEAK):** no TRACE; patch from retrieval; check with existing tests; label
+`low_confidence`. Record how often this happens.
+
+**REFLECT, only when `HARNESS_REPRO=flip`:** it may not turn a failing test into a pass and may not
+rewrite the script. Its opinion is stored for the reviewer. With `v1`, REFLECT stays exactly as it is.
+
+**Result labels:** add `result_label` and `checks_run` to `RunState`, set by code as in `CLAUDE.md`
+section 3, and show them in the dashboard. "No related tests found" is its own state, not a pass.
+
+**Test on 15 `dev100` issues**, chosen by seed 2027. Run the oracle gold check on them first and replace
+any that fail. Report STRONG, WEAK and NONE counts for `v1`
+and `flip`. Then, offline only, run each script against the gold patch: a good script fails before
+it and passes after it. Report how many STRONG scripts are good. **GATE.**
+
+---
+
+## D3. Trace walk (`HARNESS_TRACE=1`, STRONG scripts only)
+
+Start at the CHECK line of the flipped script and walk back through the code that produced `got`.
+
+**Recorder** (runs in the container: Python 3.6, standard library, `sys.settrace`)
+- Run SETUP untraced, then BODY traced, in the same namespace. Compile them so that line numbers match
+  the script file.
+- While an import is running (a `<module>` frame is on the stack), record nothing.
+- Trace only non-test files under `/testbed`, plus the script itself.
+- For each call: an id, function, file, caller id, caller line, arguments, return line.
+- For each executed line: a step number, and which local variables changed since the previous line.
+- For methods, also compare `vars(self)` between lines, one level deep. For lists, dicts and sets,
+  record length changes and mark them `approximate`.
+- **Never call the program's own code while recording.** No `repr()` or attribute access on
+  arbitrary objects, because that can change behaviour (Django lazy objects). Store values only for
+  exact built-in types: `int`, `float`, `bool`, `None`, `str`, `bytes`, cut to 80 characters. For
+  everything else store the type name.
+- First do a counting run. Up to 300,000 line events: record everything. Above that: record values only
+  for calls that were still open at the failure, for functions in files that retrieval picked, and for
+  the last 100,000 events. Mark the trace `partial`. Stop any run after 120 seconds.
+- Report the event counts for the D2 test issues before building the walker.
+
+**Walker** (runs on the host with `ast` over `cache/repos/<id>`)
+1. Take the names read on the current line.
+2. For each, find the last line that set it before this step. That is one step back.
+3. An argument leads to the matching expression in the caller. A call result leads to the callee's
+   return line. A `self.x` leads to the last recorded change of `x` on that object.
+4. The condition of an enclosing `if`, `for` or `while` counts as two steps back.
+5. Mark each (call, line, name) as visited, so the walk is linear in the trace and cannot loop.
+   Stop at 20,000 visits.
+
+**Output**
+- Functions ranked by distance from the failure, and a value trail of at most 8 lines, such as:
+  `a: 5 (f1) -> 2000 (f2) -> 2001 (f6) -> fails in f8`
+- The top 10 functions get a higher retrieval rank. **Never remove a function for being off the
+  path:** bugs caused by missing code are never on it.
+
+**Unit test from the original sketch.** `f1` returns `a=5, b=1`. `f3`, `f4` and `f5` feed only `b`.
+`f2` wrongly multiplies `a` by 400. `f6` returns `a + 1` and `f7` returns `b * 2`. `f8` raises if
+`a > 1000`. The path must be exactly `f8, f6, f2, f1` (plus the caller); `f3, f4, f5, f7` must be
+absent. Add tests for: `self.x` set in another method, a list changed in place, recursion, a trace
+that hits the limit, and an object whose `__repr__` raises.
+
+**Test on the STRONG issues from D2:** how often a gold function is in the top 5 and top 10, against
+the most-called functions (what `HARNESS_SBFL` uses today) and against retrieval alone.
+
+---
+
+## D4. Patch in steps (`HARNESS_PATCH=steps`)
+
+| State | Sees | Returns | Code checks |
+|---|---|---|---|
+| DIAGNOSE | issue, retrieved code, value trail | JSON: `cause`, `file`, `symbol`, `reason`, `need` (up to 3 names) | file and symbol exist |
+| LOOK UP | no model call | code for each name in `need` | names exist; at most 3,000 tokens |
+| WRITE | issue, diagnosis, the named function in full, looked-up code, script | SEARCH/REPLACE edits | applies, compiles, touches the diagnosed symbol |
+| RUN | no model call | nothing | STRONG script passes, no newly failing tests |
+
+- LOOK UP also adds, without being asked: the parent method that `symbol` overrides, and up to 3
+  callers. Match by name, and prefer functions that ran in the trace.
+- If a check fails, redo only that state, once, with the reason.
+- A diagnosis off the traced path is allowed. Emit `diagnosis_off_path`; do not reject it.
+- An edit that does not touch the diagnosed symbol gets one retry. If it still does not, keep the
+  edit and emit `edit_off_diagnosis`.
+- If RUN fails, go back to DIAGNOSE with the earlier diagnoses and the failure output, and ask for a
+  different cause or a corrected one. At most 3 rounds.
+- Limit: 12 model calls per issue in this stage.
+
+**New stages:** add `tracing`, `diagnosing` and `writing` to the allowed `RunState.status` values and to
+the dashboard. The dashboard must show a status it does not know as plain text, not fail. (D3 adds the
+first one.) With `steps` on, REFLECT is not called; DIAGNOSE does its job.
+
+**Test on the 15 issues from D2:** labels for `v1` and `steps`, model calls and wall time per issue.
+
+---
+
+## D5. Before/after check (`HARNESS_BEHAVIOR=1`, needs an `# INPUT` line)
+
+A lazy patch can pass the script by handling only the issue's own example.
+
+- Code generates about 10 variants of `INPUT`, with no model call.
+  - Strings: drop the last character, repeat it, reverse, upper case, replace letters with `z`, add a
+    space, swap the last character for a tab, first and last character only, empty string.
+  - Numbers: 0, negative, plus and minus 1, times 10. Lists and tuples: empty, drop one, repeat one.
+- Run the body for each variant before and after the patch, and record `got` or the exception type.
+- Show the table to the reviewer. Flag `only_example_changed` if at least 5 variants ran and the
+  original input is the only one whose result changed.
+- This is information, never a pass or fail: the issue does not say what the variants should do.
+
+**Test:** on the django-11099 validator, the real fix (`\Z` instead of `$`) must change several
+variants, and a patch that special-cases `'aadil\n'` must be flagged.
+
+---
+
+## D6. Final comparison and README
+
+Run `eval20` once per row, adding one part at a time, with the model chosen in S3:
+B2 (all off), + D1, + D2, + D3, + D4 and D5.
+
+Report per row: resolved, failure labels, result labels, correct but rejected, mean time. State that
+20 issues is too few for small differences to mean anything, and list every post hoc change.
+
+README: new diagram, this table, the limits, and the "Ideas behind" and "Methods used" parts of
+`docs/REFERENCES.md`. Cite only papers marked `read`.
+
+---
+
+## Parked
+
+- Weighted code graph (idea 2). Return to it if `wrong_file` stays common after D1.
+- Phase 3 selection (T2 to T7). Return to it once some issues have a correct patch among several.
+- Training small adapters per state. See `PROMPTS.md`, "Later".
