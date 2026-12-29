@@ -368,7 +368,7 @@ class Orchestrator:
         if config.HARNESS_SAMPLES > 1:
             return self._sampled_attempt(n, plan, messages)
         temperature = 0.2 if n == 1 else 0.5
-        text = llm.complete("coder", messages, temperature=temperature, max_tokens=8192)
+        text = llm.complete("coder", messages, temperature=temperature, max_tokens=8192, kind="patch")
         self._apply(text, att)
         if config.HARNESS_LINT and att.edits and not att.apply_errors:
             self._lint_gate(att, messages, text, temperature)
@@ -409,7 +409,7 @@ class Orchestrator:
         att = Attempt(n=n)
         if temperature is None:
             temperature = 0.2 if i == 0 else 0.7
-        text = llm.complete("coder", messages, temperature=temperature, max_tokens=8192, sample_idx=i)
+        text = llm.complete("coder", messages, temperature=temperature, max_tokens=8192, sample_idx=i, kind="patch")
         self._apply(text, att)
         applied = not att.apply_errors
         lint_clean = True
@@ -488,7 +488,7 @@ class Orchestrator:
         repair = prompts.lint_repair_user(describe_errors(self.sb, errors))
         fixed = llm.complete("coder", messages + [{"role": "assistant", "content": text},
                                                   {"role": "user", "content": repair}],
-                             temperature=temperature, max_tokens=8192)
+                             temperature=temperature, max_tokens=8192, kind="patch")
         self.sb.reset()
         self._apply(fixed, att)
         if att.apply_errors:

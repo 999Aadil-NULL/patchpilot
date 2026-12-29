@@ -1,0 +1,130 @@
+{
+ "alias": "ornith9b",
+ "thinking": "off",
+ "context": 49152,
+ "n_cpu_moe": null,
+ "load_s": 9.6,
+ "before": {
+  "gpu_used": 864,
+  "available": 7962,
+  "swap_used": 1
+ },
+ "loaded": {
+  "gpu_used": 6962,
+  "gpu_free": 995,
+  "model_gpu": 6098,
+  "available": 7575,
+  "swap_used": 1,
+  "VmRSS": 1136,
+  "RssAnon": 329,
+  "RssFile": 646,
+  "VmSwap": 0
+ },
+ "checks": [
+  {
+   "check": "short 1",
+   "ok": true,
+   "seconds": 0.2,
+   "note": "OK",
+   "calls": [
+    {
+     "tokens_in": 17,
+     "tokens_out": 2,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 133.5,
+     "output_tps": 37.81,
+     "latency_s": 0.247
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "short 2",
+   "ok": true,
+   "seconds": 0.2,
+   "note": "42",
+   "calls": [
+    {
+     "tokens_in": 28,
+     "tokens_out": 3,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 341.79,
+     "output_tps": 38.13,
+     "latency_s": 0.152
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "short 3",
+   "ok": true,
+   "seconds": 0.1,
+   "note": "def",
+   "calls": [
+    {
+     "tokens_in": 25,
+     "tokens_out": 2,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 311.09,
+     "output_tps": 37.92,
+     "latency_s": 0.124
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "json",
+   "ok": true,
+   "seconds": 10.9,
+   "note": "kind=bug steps=7",
+   "calls": [
+    {
+     "tokens_in": 373,
+     "tokens_out": 461,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 1543.11,
+     "output_tps": 41.25,
+     "latency_s": 10.912
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "patch",
+   "ok": false,
+   "seconds": 206.3,
+   "note": "4 edit block(s): ['sympy/combinatorics/permutations.py', 'sympy/combinatorics/permutations.py', 'sympy/combinatorics/permutations.py', 'sympy/combinatorics/permutations.py']",
+   "calls": [
+    {
+     "tokens_in": 2940,
+     "tokens_out": 8192,
+     "thinking_tokens": null,
+     "finish_reason": "length",
+     "prompt_tps": 1743.18,
+     "output_tps": 39.43,
+     "latency_s": 206.252
+    }
+   ],
+   "events": [],
+   "truncated": 1
+  }
+ ],
+ "after": {
+  "gpu_used": 6978,
+  "gpu_free": 979,
+  "available": 7687,
+  "swap_used": 1,
+  "VmRSS": 1356,
+  "RssAnon": 539,
+  "RssFile": 657,
+  "VmSwap": 0
+ }
+}

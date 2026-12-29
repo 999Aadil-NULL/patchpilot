@@ -9,6 +9,8 @@ Coder output format (possibly multiple blocks; a block without a FILE: line reus
     replacement lines
     >>>>>>> REPLACE
 
+A closing line without the word REPLACE is accepted too.
+
 Match tiers: exact unique → line-wise rstrip-normalized unique → difflib window ratio ≥ 0.92 →
 error message (fed back to the model on retry). Empty SEARCH = create a new file.
 """
@@ -29,6 +31,9 @@ _SEARCH_RE = re.compile(r"^\s*<{5,9}\s*SEARCH\s*$")
 # whose length equals the previous line's heading text is treated as an underline, not a divider.
 _DIVIDER_RE = re.compile(r"^\s*={7}\s*$")
 _REPLACE_RE = re.compile(r"^\s*>{5,9}\s*REPLACE\s*$")
+# Models sometimes drop the word REPLACE. Only an unindented run of exactly 7 counts, and only when no proper
+# end marker follows (see _replace_end), so the same characters inside code are not cut.
+_BARE_END_RE = re.compile(r"^>{7}\s*$")
 _OPEN_FENCE_RE = re.compile(r"^\s*```\w*\s*$")
 _CLOSE_FENCE_RE = re.compile(r"^\s*```\s*$")
 
@@ -40,6 +45,22 @@ def _is_divider(lines: list[str], idx: int) -> bool:
     is_underline = bool(prev) and len(prev) == 7 and re.fullmatch(r"[A-Za-z][A-Za-z ]*", prev) is not None \
         and lines[idx].strip() == "=" * len(prev)
     return not is_underline
+
+
+def _replace_end(lines: list[str], start: int) -> int:
+    """Index of the line that ends the REPLACE section starting at `start`; len(lines) if there is none.
+
+    A proper marker wins. Without one before the next block, the last bare marker ends the section.
+    """
+    bare = None
+    for k in range(start, len(lines)):
+        if _REPLACE_RE.match(lines[k]):
+            return k
+        if _SEARCH_RE.match(lines[k]) and bare is not None:
+            break  # the next block has begun
+        if _BARE_END_RE.match(lines[k]):
+            bare = k
+    return len(lines) if bare is None else bare
 
 
 class PatchError(Exception):
@@ -82,11 +103,8 @@ def parse_edits(text: str) -> list[EditBlock]:
             while j < len(lines) and not _is_divider(lines, j) and not _REPLACE_RE.match(lines[j]):
                 search.append(lines[j])
                 j += 1
-            k = j + 1
-            replace: list[str] = []
-            while k < len(lines) and not _REPLACE_RE.match(lines[k]):
-                replace.append(lines[k])
-                k += 1
+            k = _replace_end(lines, j + 1)
+            replace = lines[j + 1:k]
             if j >= len(lines) or k >= len(lines) or _REPLACE_RE.match(lines[j]):
                 break  # unterminated / malformed block: ignore the remainder
             if current_file:

@@ -59,3 +59,16 @@ def test_tag_paths(tmp_path, monkeypatch):
     monkeypatch.setattr(run_batch, "OUT_DIR", tmp_path)
     assert run_batch.paths("t")[0] == tmp_path / "t" / "batch_results.json"
     assert run_batch.paths(None)[1] == tmp_path / "batch_results.md"
+
+
+def test_timeout_min_reaches_the_instance_and_defaults_to_40(monkeypatch, tmp_path):
+    seen = []
+    ids = tmp_path / "ids.json"
+    ids.write_text(json.dumps(["a__b-1"]))
+    monkeypatch.setattr(run_batch, "IDS_PATH", ids)
+    monkeypatch.setattr(run_batch, "OUT_DIR", tmp_path)
+    monkeypatch.setattr(run_batch, "run_instance", lambda iid, tag, timeout_s: seen.append(timeout_s) or dict(OLD_ROW))
+    for i, extra in enumerate([[], ["--timeout-min", "90"]]):
+        monkeypatch.setattr("sys.argv", ["run_batch", "--tag", f"t{i}", *extra])
+        assert run_batch.main() == 0
+    assert seen == [2400, 5400]

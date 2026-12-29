@@ -220,6 +220,8 @@ def main() -> int:
     ap.add_argument("--compare", action="store_true")
     ap.add_argument("--tag", default=None, help="write to results/<tag>/ and name runs <tag>-<instance>")
     ap.add_argument("--only", default="", help="comma-separated instance ids (subset of the batch)")
+    ap.add_argument("--timeout-min", type=float, default=INSTANCE_TIMEOUT_S / 60,
+                    help="stop an instance after this many minutes (use 90 for Phase 4 runs)")
     ap.add_argument("--stop-at", default="", help="HH:MM IST: no new instance after this, and running ones are cut off")
     args = ap.parse_args()
     if args.compare:
@@ -244,7 +246,7 @@ def main() -> int:
     for i, iid in enumerate(ids, 1):
         if iid in done:
             continue
-        timeout_s = float(INSTANCE_TIMEOUT_S)
+        timeout_s = args.timeout_min * 60
         if deadline is not None:
             left = deadline - time.time()
             if left < 120:

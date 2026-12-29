@@ -1,0 +1,130 @@
+{
+ "alias": "ornith9b",
+ "thinking": "on",
+ "context": 49152,
+ "n_cpu_moe": null,
+ "load_s": 16.0,
+ "before": {
+  "gpu_used": 860,
+  "available": 8463,
+  "swap_used": 1
+ },
+ "loaded": {
+  "gpu_used": 6962,
+  "gpu_free": 995,
+  "model_gpu": 6102,
+  "available": 7886,
+  "swap_used": 1,
+  "VmRSS": 1136,
+  "RssAnon": 329,
+  "RssFile": 646,
+  "VmSwap": 0
+ },
+ "checks": [
+  {
+   "check": "short 1",
+   "ok": true,
+   "seconds": 1.1,
+   "note": "OK",
+   "calls": [
+    {
+     "tokens_in": 15,
+     "tokens_out": 29,
+     "thinking_tokens": 24,
+     "finish_reason": "stop",
+     "prompt_tps": 56.05,
+     "output_tps": 39.34,
+     "latency_s": 1.132
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "short 2",
+   "ok": true,
+   "seconds": 1.1,
+   "note": "42",
+   "calls": [
+    {
+     "tokens_in": 26,
+     "tokens_out": 41,
+     "thinking_tokens": 35,
+     "finish_reason": "stop",
+     "prompt_tps": 256.81,
+     "output_tps": 40.78,
+     "latency_s": 1.111
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "short 3",
+   "ok": true,
+   "seconds": 0.9,
+   "note": "def",
+   "calls": [
+    {
+     "tokens_in": 23,
+     "tokens_out": 31,
+     "thinking_tokens": 26,
+     "finish_reason": "stop",
+     "prompt_tps": 257.84,
+     "output_tps": 40.95,
+     "latency_s": 0.853
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "json",
+   "ok": true,
+   "seconds": 172.7,
+   "note": "kind=bug steps=8",
+   "calls": [
+    {
+     "tokens_in": 371,
+     "tokens_out": 6941,
+     "thinking_tokens": 6143,
+     "finish_reason": "stop",
+     "prompt_tps": 1189.88,
+     "output_tps": 39.65,
+     "latency_s": 172.657
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "patch",
+   "ok": false,
+   "seconds": 287.3,
+   "note": "0 edit block(s): []",
+   "calls": [
+    {
+     "tokens_in": 2938,
+     "tokens_out": 6313,
+     "thinking_tokens": 6143,
+     "finish_reason": "stop",
+     "prompt_tps": 1586.04,
+     "output_tps": 39.22,
+     "latency_s": 287.166
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  }
+ ],
+ "after": {
+  "gpu_used": 6997,
+  "gpu_free": 960,
+  "available": 7756,
+  "swap_used": 1,
+  "VmRSS": 1359,
+  "RssAnon": 541,
+  "RssFile": 657,
+  "VmSwap": 0
+ }
+}

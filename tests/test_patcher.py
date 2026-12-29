@@ -208,3 +208,27 @@ def test_new_file_loses_its_fence():
             store[path] = content
     assert apply_edits(Store(), [EditBlock(file_path="n.py", search="", replace="```python\nx = 1\n```\n")]) == []
     assert store["n.py"] == "x = 1\n"
+
+
+# ------------------------------------------------------------------ closing line without the word REPLACE
+def block(search, replace, end=">>>>>>> REPLACE"):
+    return f"<<<<<<< SEARCH\n{search}\n=======\n{replace}\n{end}\n"
+
+
+def test_bare_closing_line_is_accepted():
+    e = parse_edits("FILE: a.py\n" + block("x = 1", "x = 2", ">>>>>>>") + "Done.")
+    assert [(b.search, b.replace) for b in e] == [("x = 1\n", "x = 2\n")]
+
+
+def test_bare_closing_line_does_not_swallow_the_next_block():
+    for end in (">>>>>>>", ">>>>>>> REPLACE"):
+        e = parse_edits("FILE: a.py\n" + block("x = 1", "x = 2", ">>>>>>>") + "FILE: b.py\n" + block("y = 1", "y = 2", end))
+        assert [(b.file_path, b.replace) for b in e] == [("a.py", "x = 2\n"), ("b.py", "y = 2\n")]
+
+
+def test_code_with_similar_characters_is_not_cut():
+    code = '\n'.join(['MARK = """', '>>>>>>>', '"""', '>>>>>>> branch-name', '    >>>>>>>', '>>> doctest()', 'end = 1'])
+    e = parse_edits("FILE: a.py\n" + block("x = 1", code))
+    assert [b.replace for b in e] == [code + "\n"]              # a proper marker follows: the bare line is code
+    e = parse_edits("FILE: a.py\n" + block("x = 1", code, ">>>>>>>"))
+    assert [b.replace for b in e] == [code + "\n"]              # none follows: only the last bare line ends it

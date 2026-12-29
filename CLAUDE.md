@@ -107,7 +107,7 @@ and the thinking mode in `run_config`.
 | Step | State | Commit | Notes |
 |---|---|---|---|
 | S0 archive, remove hints, script audit | done | `git log --grep "^S0:"` | Hints out of all prompts. `dev100`: 100 of 194 eligible. Audit in `results/repro_audit.md`: 1 of 14 scripts right, 9 wrong, 4 with no failure; of the 8 our check accepted, 1 was right |
-| S1 models and smoke test (GATE) | todo | | |
+| S1 models and smoke test (GATE) | done, at GATE | `git log --grep "^S1:"` | Usable PATCH edits on 5 dev prompts: qwen7b 4/5; ornith9b 3/5 thinking off, 2/5 on (6144), 2/5 on (12288). moe35b stopped: Windows ran out of memory. See `results/s1/` |
 | S2 failure labels and baselines (GATE) | todo | | |
 | S3 same-prompt patch test (GATE) | todo | | |
 | D1 retrieval v2 | todo | | |
@@ -144,3 +144,17 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - `data/dev100.json` is fixed. Saved runs count as exclusions, so rebuilding it after new runs would give a
   different set; `build_dev.py` refuses to replace it without `--force`.
 - Removing hints changed the prompts, so cached replies no longer match for issues that had hints.
+- llama.cpp: official release v1.2.0, build b13368 (commit 7b923e60a), Ubuntu CUDA 13.5 binaries in
+  `~/llama.cpp/b13368`, checksums verified. Its `--cache-ram` default keeps up to 8 GB of prompts in RAM, so
+  `scripts/llama.sh` turns it off.
+- `ornith9b` fits at 49152 tokens with 820 to 1,020 MB of VRAM free. `enable_thinking` works both ways. With
+  thinking on it used its whole thinking budget in almost every long reply, at 6144 and at 12288.
+- `ornith9b` behaves like a tool-using agent: without tools it may write made-up tool calls, loop until it is cut
+  off, or claim a fix it never made. Formats are saved in `results/s1/tool_calls.md`; nothing parses them.
+- `moe35b` (`--n-cpu-moe 23`) wrote 37 tokens/s at first, then Windows ran out of RAM (0.4 of 16 GB free) and it
+  dropped to 4 and stalled. WSL showed 9 GB available all the time: check free memory on Windows, not only in WSL.
+- Report model time (`model_s` in `llm_call` events), not clock time: this machine has paused for 2 minutes
+  or more in the middle of a reply.
+- Post hoc, before any graded result: on 2026-12-29 the parser began to accept a closing `>>>>>>>` without
+  REPLACE, after an ornith9b reply was lost to it. This applies to every model, qwen7b included.
+- `LLM_SAMPLING` overrides the temperature a caller asks for. S3 asks for 0.2 and 0.7, so decide there which wins.

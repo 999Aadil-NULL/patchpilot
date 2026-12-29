@@ -1,0 +1,130 @@
+{
+ "alias": "qwen7b",
+ "thinking": "off",
+ "context": 32768,
+ "n_cpu_moe": null,
+ "load_s": 3.0,
+ "before": {
+  "gpu_used": 823,
+  "available": 7982,
+  "swap_used": 1
+ },
+ "loaded": {
+  "gpu_used": 6270,
+  "gpu_free": 1687,
+  "model_gpu": 5447,
+  "available": 7598,
+  "swap_used": 1,
+  "VmRSS": 814,
+  "RssAnon": 279,
+  "RssFile": 395,
+  "VmSwap": 0
+ },
+ "checks": [
+  {
+   "check": "short 1",
+   "ok": true,
+   "seconds": 0.3,
+   "note": "OK",
+   "calls": [
+    {
+     "tokens_in": 34,
+     "tokens_out": 2,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 426.63,
+     "output_tps": 41.11,
+     "latency_s": 0.26
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "short 2",
+   "ok": true,
+   "seconds": 0.1,
+   "note": "42",
+   "calls": [
+    {
+     "tokens_in": 45,
+     "tokens_out": 3,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 535.97,
+     "output_tps": 43.03,
+     "latency_s": 0.114
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "short 3",
+   "ok": true,
+   "seconds": 0.1,
+   "note": "def",
+   "calls": [
+    {
+     "tokens_in": 42,
+     "tokens_out": 2,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 659.03,
+     "output_tps": 41.85,
+     "latency_s": 0.068
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "json",
+   "ok": true,
+   "seconds": 6.0,
+   "note": "kind=bug steps=4",
+   "calls": [
+    {
+     "tokens_in": 337,
+     "tokens_out": 281,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 2204.85,
+     "output_tps": 47.57,
+     "latency_s": 6.048
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  },
+  {
+   "check": "patch",
+   "ok": true,
+   "seconds": 4.0,
+   "note": "1 edit block(s): ['sympy/combinatorics/permutations.py']",
+   "calls": [
+    {
+     "tokens_in": 2782,
+     "tokens_out": 126,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 2421.31,
+     "output_tps": 45.03,
+     "latency_s": 3.956
+    }
+   ],
+   "events": [],
+   "truncated": 0
+  }
+ ],
+ "after": {
+  "gpu_used": 6290,
+  "gpu_free": 1667,
+  "available": 7489,
+  "swap_used": 1,
+  "VmRSS": 855,
+  "RssAnon": 315,
+  "RssFile": 400,
+  "VmSwap": 0
+ }
+}

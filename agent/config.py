@@ -1,4 +1,5 @@
 """Loads .env and exposes per-role LLM configs + global settings."""
+import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,7 +53,30 @@ def role_config(role: Role) -> RoleConfig:
 
 
 LLM_CACHE: bool = _env("LLM_CACHE", "1") == "1"
-LLM_TIMEOUT_S: int = int(_env("LLM_TIMEOUT_S", "120"))
+LLM_TIMEOUT_S: int = int(_env("LLM_TIMEOUT_S", "900"))
+# Server context window in tokens. When set, prompt + max_tokens never exceeds it, and this budget replaces
+# LLM_MAX_TOKENS_FLOOR and the doubling on truncation. 0 = not set (old behaviour).
+LLM_CONTEXT: int = int(_env("LLM_CONTEXT") or "0")
+LLM_THINK_TOKENS: int = int(_env("LLM_THINK_TOKENS") or "6144")   # added to the answer budget for thinking
+LLM_THINKING: str = _env("LLM_THINKING") or "default"             # on | off | default (= the model's own default)
+LLM_THINKING_JSON: str = _env("LLM_THINKING_JSON")                # JSON calls only; empty = LLM_THINKING
+LLM_THINKING_PATCH: str = _env("LLM_THINKING_PATCH")              # PATCH calls only; empty = LLM_THINKING
+for _name in ("LLM_THINKING", "LLM_THINKING_JSON", "LLM_THINKING_PATCH"):
+    if globals()[_name] not in ("on", "off", "default", *([] if _name == "LLM_THINKING" else [""])):
+        raise ValueError(f"{_name} must be on, off or default, not {globals()[_name]!r}")
+# Sampling per model alias, as JSON: {"ornith9b": {"temperature": 0.6, "top_p": 0.95, "top_k": 20}}.
+# A model listed here ignores the temperature the caller asks for. Models not listed are unchanged.
+LLM_SAMPLING: dict = json.loads(_env("LLM_SAMPLING") or "{}")
+
+
+def thinking_for(kind: str) -> str:
+    """Thinking mode for one kind of call: json | patch | text."""
+    return {"json": LLM_THINKING_JSON, "patch": LLM_THINKING_PATCH}.get(kind, "") or LLM_THINKING
+
+
+def sampling_for(model: str) -> dict:
+    return dict(LLM_SAMPLING.get(model, {}))
+
 MAX_ATTEMPTS: int = int(_env("MAX_ATTEMPTS", "3"))
 # minimum max_tokens sent to the provider (thinking models consume hidden tokens from this budget)
 LLM_MAX_TOKENS_FLOOR: int = int(_env("LLM_MAX_TOKENS_FLOOR", "16384"))
@@ -69,5 +93,8 @@ HARNESS_SBFL: bool = _env("HARNESS_SBFL", "0") == "1"
 def run_config() -> dict:
     """Flags and model ids, recorded on every run so results can be attributed."""
     return {"HARNESS_LINT": HARNESS_LINT, "HARNESS_FOCUS": HARNESS_FOCUS, "HARNESS_SAMPLES": HARNESS_SAMPLES,
-            "HARNESS_SBFL": HARNESS_SBFL, "planner_model": role_config("planner").model,
+            "HARNESS_SBFL": HARNESS_SBFL, "LLM_THINKING": LLM_THINKING,
+            "LLM_THINKING_JSON": thinking_for("json"), "LLM_THINKING_PATCH": thinking_for("patch"),
+            "LLM_SAMPLING": LLM_SAMPLING, "LLM_CONTEXT": LLM_CONTEXT,
+            "LLM_THINK_TOKENS": LLM_THINK_TOKENS, "MAX_ATTEMPTS": MAX_ATTEMPTS, "planner_model": role_config("planner").model,
             "coder_model": role_config("coder").model}

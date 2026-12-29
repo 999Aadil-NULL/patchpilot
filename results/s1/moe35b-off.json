@@ -1,0 +1,153 @@
+{
+ "alias": "moe35b",
+ "verdict": "stopped: heavy memory paging on the Windows host",
+ "context": 32768,
+ "n_cpu_moe": 23,
+ "server": {
+  "alias": "moe35b",
+  "thinking": "off",
+  "context": 32768,
+  "n_cpu_moe": "23",
+  "load_s": 32.2,
+  "before": {
+   "gpu_used": 1073,
+   "available": 9875,
+   "swap_used": 1846,
+   "swap_in_total": 100,
+   "swap_out_total": 1844
+  },
+  "loaded": {
+   "gpu_used": 7076,
+   "gpu_free": 881,
+   "model_gpu": 6003,
+   "available": 9503,
+   "swap_used": 1890,
+   "swap_in_total": 170,
+   "swap_out_total": 1893,
+   "VmRSS": 3295,
+   "RssAnon": 390,
+   "RssFile": 2777,
+   "VmSwap": 0
+  }
+ },
+ "checks_before_stop": [
+  {
+   "check": "short 1",
+   "ok": true,
+   "seconds": 10.3,
+   "note": "OK",
+   "truncated": 0,
+   "calls": [
+    {
+     "tokens_in": 17,
+     "tokens_out": 2,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 1.88,
+     "output_tps": 1.1,
+     "latency_s": 10.283
+    }
+   ],
+   "events": []
+  },
+  {
+   "check": "short 2",
+   "ok": true,
+   "seconds": 8.7,
+   "note": "42",
+   "truncated": 0,
+   "calls": [
+    {
+     "tokens_in": 28,
+     "tokens_out": 3,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 3.32,
+     "output_tps": 2.88,
+     "latency_s": 8.712
+    }
+   ],
+   "events": []
+  },
+  {
+   "check": "short 3",
+   "ok": true,
+   "seconds": 3.9,
+   "note": "def",
+   "truncated": 0,
+   "calls": [
+    {
+     "tokens_in": 25,
+     "tokens_out": 2,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 7.18,
+     "output_tps": 3.47,
+     "latency_s": 3.891
+    }
+   ],
+   "events": []
+  },
+  {
+   "check": "json",
+   "ok": true,
+   "seconds": 111.2,
+   "note": "kind=bug steps=7",
+   "truncated": 0,
+   "calls": [
+    {
+     "tokens_in": 373,
+     "tokens_out": 401,
+     "thinking_tokens": null,
+     "finish_reason": "stop",
+     "prompt_tps": 19.55,
+     "output_tps": 4.28,
+     "latency_s": 111.141
+    }
+   ],
+   "events": []
+  }
+ ],
+ "patch_check": "never finished: 202 of 2,900 prompt tokens after 18 s, then no progress for minutes; stopped by hand",
+ "host_when_stopped": {
+  "windows_free_mib": 414,
+  "windows_total_mib": 16088,
+  "windows_memory_compression_mib": 8771,
+  "windows_pages_per_s": 6924,
+  "gpu_util_pct": 29,
+  "gpu_pstate": "P8"
+ },
+ "earlier_speed_runs": {
+  "note": "same settings, before Windows ran out of memory; 200 output tokens each",
+  "mmap": {
+   "load_s": 19.8,
+   "gpu_free_mib": 894,
+   "django-12284": {
+    "tokens_in": 1466,
+    "prompt_tps": 175.5,
+    "output_tps": 37.1
+   },
+   "django-17051": {
+    "tokens_in": 7834,
+    "prompt_tps": 573.1,
+    "output_tps": 36.2
+   },
+   "wsl_available_after_mib": 8464
+  },
+  "none": {
+   "load_s": 48.5,
+   "gpu_free_mib": 890,
+   "django-12284": {
+    "tokens_in": 1466,
+    "prompt_tps": 497.5,
+    "output_tps": 36.0
+   },
+   "django-17051": {
+    "tokens_in": 7834,
+    "prompt_tps": 767.9,
+    "output_tps": 36.9
+   },
+   "wsl_available_after_mib": 3523
+  }
+ }
+}

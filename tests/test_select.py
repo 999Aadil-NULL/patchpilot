@@ -228,5 +228,5 @@ def test_k1_takes_the_v1_path(orch, monkeypatch):
     monkeypatch.setattr(config, "HARNESS_SAMPLES", 1)
     calls = script(monkeypatch, [reply("a - b")])
     att = orch._attempt(2, PLAN)
-    assert calls == [{"temperature": 0.5, "max_tokens": 8192}]
+    assert calls == [{"temperature": 0.5, "max_tokens": 8192, "kind": "patch"}]
     assert att.candidates == [] and att.repro.passed
