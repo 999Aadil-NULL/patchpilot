@@ -68,7 +68,7 @@ Output on the unpatched code (last 15 lines):
 (no output saved)
 ~~~~
 
-mark:
+mark: no_failure
 
 ## django__django-11099
 
@@ -141,7 +141,7 @@ Output on the unpatched code (last 15 lines):
 RuntimeError: Model class django.contrib.contenttypes.models.ContentType doesn't declare an explicit app_label and isn't in an application in INSTALLED_APPS.
 ~~~~
 
-mark:
+mark: wrong
 
 ## django__django-12184
 
@@ -219,7 +219,7 @@ Traceback (most recent call last):
 TypeError: __call__() missing 1 required positional argument: 'start_response'
 ~~~~
 
-mark:
+mark: wrong
 
 ## django__django-13551
 
@@ -297,7 +297,7 @@ Traceback (most recent call last):
 django.core.exceptions.ImproperlyConfigured: Requested setting SECRET_KEY, but settings are not configured. You must either define the environment variable DJANGO_SETTINGS_MODULE or call settings.configure() before accessing settings.
 ~~~~
 
-mark:
+mark: wrong
 
 ## django__django-14016
 
@@ -366,7 +366,7 @@ Traceback (most recent call last):
 AssertionError: Expected no exception, but got TypeError: cannot pickle 'dict_keys' object
 ~~~~
 
-mark:
+mark: right
 
 ## pallets__flask-4992
 
@@ -420,7 +420,7 @@ Traceback (most recent call last):
 FileNotFoundError: [Errno 2] Unable to load configuration file (No such file or directory): '/testbed/config.toml'
 ~~~~
 
-mark:
+mark: wrong
 
 ## psf__requests-2317
 
@@ -480,7 +480,7 @@ Traceback (most recent call last):
 requests.exceptions.ConnectionError: ('Connection aborted.', gaierror(-3, 'Temporary failure in name resolution'))
 ~~~~
 
-mark:
+mark: wrong
 
 ## pytest-dev__pytest-11148
 
@@ -520,7 +520,7 @@ Traceback (most recent call last):
 ModuleNotFoundError: No module named 'pmxbot'
 ~~~~
 
-mark:
+mark: wrong
 
 ## pytest-dev__pytest-7220
 
@@ -564,7 +564,7 @@ Output on the unpatched code (last 15 lines):
 (no output saved)
 ~~~~
 
-mark:
+mark: no_failure
 
 ## pytest-dev__pytest-7432
 
@@ -622,7 +622,7 @@ Traceback (most recent call last):
 AssertionError: Expected 1 failure, got 0
 ~~~~
 
-mark:
+mark: wrong
 
 ## sympy__sympy-12171
 
@@ -669,7 +669,7 @@ Traceback (most recent call last):
 AssertionError
 ~~~~
 
-mark:
+mark: wrong
 
 ## sympy__sympy-12236
 
@@ -710,7 +710,7 @@ Output on the unpatched code (last 15 lines):
 (no output saved)
 ~~~~
 
-mark:
+mark: no_failure
 
 ## sympy__sympy-12481
 
@@ -764,7 +764,7 @@ Traceback (most recent call last):
 AssertionError: Expected ValueError with specific message
 ~~~~
 
-mark:
+mark: wrong
 
 ## sympy__sympy-18698
 
@@ -807,4 +807,4 @@ Output on the unpatched code (last 15 lines):
 (no output saved)
 ~~~~
 
-mark:
+mark: no_failure

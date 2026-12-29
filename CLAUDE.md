@@ -106,7 +106,7 @@ and the thinking mode in `run_config`.
 
 | Step | State | Commit | Notes |
 |---|---|---|---|
-| S0 archive, remove hints, script audit | done, human marks pending | `git log --grep "^S0:"` | Hints out of all prompts. `dev100`: 100 of 194 eligible. 14 scripts to mark in `results/repro_audit.md` |
+| S0 archive, remove hints, script audit | done | `git log --grep "^S0:"` | Hints out of all prompts. `dev100`: 100 of 194 eligible. Audit in `results/repro_audit.md`: 1 of 14 scripts right, 9 wrong, 4 with no failure; of the 8 our check accepted, 1 was right |
 | S1 models and smoke test (GATE) | todo | | |
 | S2 failure labels and baselines (GATE) | todo | | |
 | S3 same-prompt patch test (GATE) | todo | | |
@@ -117,7 +117,7 @@ and the thinking mode in `run_config`.
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
 
-After S3 the human decides the order of D1 and D2 from the S2 labels.
+D2 comes before D1, based on the S0 script audit (1 of 14 scripts right).
 
 **Earlier results.** The prompts included `hints_text` whenever an issue had it: 9 of 13 issues in v1
 and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, sympy-12481) had none.

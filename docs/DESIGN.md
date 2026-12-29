@@ -211,11 +211,14 @@ flipped one passes after the real fix.
 4. At least one non-test repo function was called while BODY ran. Calls during SETUP do not count, and
    neither does code that runs because of an import inside BODY.
 5. `QUOTE` appears in the issue text, ignoring whitespace differences.
+6. In a separate call, give the model the issue, `SETUP` and `BODY`, but not `BUGGY`, `EXPECTED` or
+   `QUOTE`, and ask what `got` should equal after a correct fix. The answer must equal `EXPECTED`.
+   Record both answers.
 
 | Grade | When | Effect |
 |---|---|---|
-| STRONG | 1 to 5 pass | can reject patches, starts TRACE |
-| WEAK | 1 to 4 pass | shown in prompts as a hint; cannot reject a patch |
+| STRONG | 1 to 6 pass | can reject patches, starts TRACE |
+| WEAK | 1 to 4 pass, but check 5 or 6 fails | shown in prompts as a hint; cannot reject a patch |
 | NONE | otherwise, after 2 rewrites | fallback route |
 
 **If the script never ran a function that retrieval picked,** trust the script: add the functions it

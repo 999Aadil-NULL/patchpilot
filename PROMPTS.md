@@ -43,11 +43,11 @@ When grading finishes:
 > Grading is done. Finish step S3: report the table, apply the fixed decision rule, and stop at the
 > GATE.
 
-**You then:** bring the S2 and S3 reports back to the design chat before starting D1.
+**You then:** bring the S2 and S3 reports back to the design chat before starting D2.
 
 ## D1 to D6
 
-The order of D1 and D2 is decided after S3. The rest stay in order.
+D2 comes before D1, based on the S0 script audit (1 of 14 scripts right). The rest stay in order.
 
 Use this for each step, changing the step id:
 
