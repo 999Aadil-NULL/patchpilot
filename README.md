@@ -103,6 +103,8 @@ Candidate selection uses only signals the agent is allowed to see. The oracle is
 
 All results use **qwen2.5-coder:7b running locally** (Ollama, 32k context, RTX 4060 laptop GPU, 8 GB) on SWE-bench Lite instances from Django, SymPy, Requests, pytest and Flask, with at most 3 attempts per instance.
 
+**Earlier prompts included hints.** SWE-bench's `hints_text` (later discussion from the issue, which can reveal the fix) was part of the prompts whenever an issue had it: 9 of 13 issues in v1, and 6 of the 9 issues finished in the later candidate-pool run. The issues that got a correct patch (`django__django-11099`, and `sympy__sympy-12481` in the pool) had none. Hints have since been removed from all prompts.
+
 **The grader was validated first.** Applying each gold patch through the oracle resolves 12 of 13 instances. Requests PR 2317 (`psf__requests-2317`) fails even with the gold patch, because its tests need live network access, so it is excluded from every denominator.
 
 | Metric | v1 baseline<br/>(13 instances) | v1 on the same 5 | **v2, all flags**<br/>(5 instances) |

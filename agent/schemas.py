@@ -10,7 +10,7 @@ class Issue(BaseModel):
     base_commit: str
     version: str
     problem_statement: str
-    hints_text: str = ""
+    hints_text: str = ""  # only set in runs saved before Phase 4; never filled or shown to a model now
 
 
 class Plan(BaseModel):

@@ -7,9 +7,9 @@ ISSUE_CHARS = 12000
 
 
 def _issue_block(issue: Issue) -> str:
-    hints = f"\n\n## Hints (from the issue discussion)\n{issue.hints_text[:3000]}" if issue.hints_text.strip() else ""
+    # hints_text is never shown: it is later discussion and can reveal the fix
     return (f"Repository: {issue.repo} (version {issue.version})\n\n"
-            f"## Issue\n{issue.problem_statement[:ISSUE_CHARS]}{hints}")
+            f"## Issue\n{issue.problem_statement[:ISSUE_CHARS]}")
 
 
 # ------------------------------------------------------------------ PLAN

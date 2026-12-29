@@ -1,7 +1,7 @@
 """SWE-bench Lite loader.
 
 INTEGRITY: the agent pipeline may only use `get_issue()`, `get_image()` and `get_test_cmd()`.
-`get_raw()` returns hidden fields (patch, test_patch, FAIL_TO_PASS, PASS_TO_PASS, eval_script)
+`get_raw()` returns hidden fields (patch, test_patch, FAIL_TO_PASS, PASS_TO_PASS, eval_script, hints_text)
 and must ONLY be called from agent/oracle.py (and offline scripts that never feed the agent).
 
 We use `SWE-bench/SWE-bench_Lite` (same 300 instances as princeton-nlp/SWE-bench_Lite) because
@@ -22,7 +22,7 @@ DATASET_NAME = "SWE-bench/SWE-bench_Lite"
 LITE_PATH = DATA_DIR / "lite.json"
 TEST_CMDS_PATH = DATA_DIR / "test_cmds.json"
 
-HIDDEN_FIELDS = {"patch", "test_patch", "FAIL_TO_PASS", "PASS_TO_PASS", "eval_script"}
+HIDDEN_FIELDS = {"patch", "test_patch", "FAIL_TO_PASS", "PASS_TO_PASS", "eval_script", "hints_text"}
 
 _START = ": '>>>>> Start Test Output'"
 _END = ": '>>>>> End Test Output'"
@@ -60,7 +60,6 @@ def get_issue(instance_id: str) -> Issue:
     return Issue(
         instance_id=r["instance_id"], repo=r["repo"], base_commit=r["base_commit"],
         version=str(r["version"]), problem_statement=r["problem_statement"],
-        hints_text=r.get("hints_text") or "",
     )
 
 

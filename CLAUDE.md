@@ -106,7 +106,7 @@ and the thinking mode in `run_config`.
 
 | Step | State | Commit | Notes |
 |---|---|---|---|
-| S0 archive, remove hints, script audit | todo | | |
+| S0 archive, remove hints, script audit | done, human marks pending | `git log --grep "^S0:"` | Hints out of all prompts. `dev100`: 100 of 194 eligible. 14 scripts to mark in `results/repro_audit.md` |
 | S1 models and smoke test (GATE) | todo | | |
 | S2 failure labels and baselines (GATE) | todo | | |
 | S3 same-prompt patch test (GATE) | todo | | |
@@ -141,3 +141,6 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - Importing sympy under a line tracer costs about 440,000 events, and Django setup about 45,000
   (measured on recent versions). Trace only after setup.
 - This machine stalls when swap is full. Do not trust single timings.
+- `data/dev100.json` is fixed. Saved runs count as exclusions, so rebuilding it after new runs would give a
+  different set; `build_dev.py` refuses to replace it without `--force`.
+- Removing hints changed the prompts, so cached replies no longer match for issues that had hints.
