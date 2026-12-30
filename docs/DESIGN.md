@@ -197,12 +197,40 @@ embedded; module constants and class attributes after the first method are in no
 7. Symbol maps are cached by issue id only. Add the retrieval version to the cache key, so `v2` never
    loads `v1` data.
 
-Fill the prompt up to a fixed budget of 6,000 tokens (`RETRIEVAL_TOKENS`), best chunks first.
+Fill the prompt up to a fixed budget of 6,000 tokens (`RETRIEVAL_TOKENS`), best chunks first. A chunk that does not fit is
+skipped and the next one is tried.
 
-**Offline test, no Docker and no LLM.** `scripts/eval_retrieval.py` on `dev100`, with repos checked
-out at each base commit in `cache/dev_repos`. Compare v1 without its LLM steps against v2 at the same
-token budget. Score: gold file found, gold function found, all lines to edit visible.
-**Accept v2 if** "all lines to edit visible" improves on `dev100`. Report counts for both.
+**Offline test, no Docker, no patches.** `scripts/eval_retrieval.py`, with the repos checked out at each base commit in
+`cache/dev_repos`.
+
+**Two halves.** The seed 2027 order of `dev100` (the one D2 and D2b drew from, `scripts/pick_dev15.py`): the first 50 issues
+are for tuning, the last 50 for the check. 34 of the 39 issues read closely before are in the tuning half, 5 in the check
+half. The check half is run and looked at once, after the code is frozen and committed.
+
+**Three versions, all at 6,000 tokens** (counted as 3.5 characters per token, headers included; real prompts have 3.7 to 4.3):
+
+| Version | What it does |
+|---|---|
+| `v1-nollm` | v1 without its LLM steps: BM25 files and embedding rank, with only the issue text as the query |
+| `v1-full` | v1 as it runs today, with ornith9b: PLAN, file pick, embedding rank, exploration |
+| `v2` | this section; no LLM call |
+
+v1 has no budget of 6,000 tokens of its own. Its chunks are packed into it, and the rest is filled with the next best chunks
+of its candidate files. The way of packing (whole small files first or not, chunks that exploration asked for first or last)
+is the one that gives v1 its best result on the tuning half.
+
+**Scores, per issue.** Only `.py` files that the gold patch changes count; new files need nothing. Lines are compared by
+file and line number, not by text.
+- Gold file found: every changed file has at least one line in the prompt.
+- Gold function found: every changed function has at least one line in the prompt. Issues whose patch changes no existing
+  function are left out of this count.
+- All lines to edit visible: every line that the patch removes, and for a pure insertion the nearest non-blank line above.
+
+**Rule, fixed before any run:** accept `v2` if, on the 50 check issues, all lines to edit are visible on at least 4 more issues
+than with `v1-full`. **GATE.**
+
+**Also report:** the issues that `v2` loses and `v1-full` had, the time per issue, and, for information only, what the real
+v1 prompt shows today without the 6,000-token limit (up to 60,000 characters).
 
 ---
 
