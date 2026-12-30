@@ -245,7 +245,7 @@ flipped one passes after the real fix.
 
 | Grade | When | Effect |
 |---|---|---|
-| STRONG | 1 to 6 pass | can reject patches, starts TRACE |
+| STRONG | 1 to 6 pass | can reject patches (only with `HARNESS_SCRIPT_VETO=1`), starts TRACE |
 | WEAK | 1 to 4 pass, and exactly one of 5 and 6 fails | shown in prompts as a hint; cannot reject a patch |
 | NONE | otherwise (including when 5 and 6 both fail), after 2 rewrites | fallback route |
 
@@ -349,13 +349,13 @@ accepted or WEAK one, otherwise the last try. List which of them failed, or gave
 
 ---
 
-## `v1` scripts as a hint only (`HARNESS_V1_SCRIPT_VETO=0`)
+## Scripts as a hint only (`HARNESS_SCRIPT_VETO=0`)
 
-**Not built yet.** Decided by the human on 2026-12-30, before any result of the D2b test was seen. It does not depend on
-that result.
+Decided by the human on 2026-12-30: first for `v1` scripts, before the D2b test was scored, then after it for `flip` too.
+No script can judge patches well enough.
 
-**Why.** When this was decided, only 3 of the 13 `v1` scripts that our check accepted on dev issues were good; with the D2b
-test it is 5 of 26. The others also fail with the gold patch, so each would have rejected a correct patch.
+**Why, `v1`.** Accepted scripts on dev issues. A script that is not good fails with the gold patch too, so it would have
+rejected a correct patch.
 
 | Dev issues | Issues | Accepted | Good |
 |---|---|---|---|
@@ -364,37 +364,47 @@ test it is 5 of 26. The others also fail with the gold patch, so each would have
 | D2b test | 15 | 13 | 2 |
 | **Total** | 35 | 26 | 5 |
 
-**Rule, fixed before the D2b test was scored:** `v1` scripts stay hint-only unless at least 3 in 4 accepted scripts are
-good over all these dev issues. This is the same bar as for STRONG. Result: 5 of 26, so they stay hint-only.
+**Why, `flip`.** It missed its rule twice: no STRONG script on the 15 issues of D2, and 2 good STRONG scripts on the 15 of
+D2b, where 4 were needed.
+
+**Rule for `v1`, fixed before the D2b test was scored:** scripts stay hint-only unless at least 3 in 4 accepted scripts are
+good over all these dev issues. Result: 5 of 26.
 
 | Value | Meaning |
 |---|---|
-| `1` (default) | The old behaviour: an accepted `v1` script must pass after the patch |
-| `0` (all new runs) | A `v1` script can neither accept nor reject a patch. It is only shown, and the existing tests decide |
+| `1` (default) | The old behaviour: an accepted script must pass after the patch |
+| `0` (run scripts for new runs) | No script, `v1` or `flip`, can accept or reject a patch or give the label `verified`. It is only shown, and the existing tests decide |
 
-The default in code stays `1`, so that all flags off is still the old pipeline. Run scripts for new runs set `0`, and
-`run_config` records the value. The flag has no effect with `HARNESS_REPRO=flip`.
+The default in code stays `1`, so that all flags off is still the old pipeline. `run_config` records the value.
+`scripts/run_baselines.sh` stays at `1`, because it makes B1 and B2.
 
 With `0`:
-- REPRODUCE runs as before and keeps the script our check accepts, but as a hint, not as `repro_script`.
-- PATCH shows the script and its failure on the current code as unverified: it may be wrong, and the fix does not have to
-  make it pass. The words "must pass after your fix" must not appear.
+- REPRODUCE runs as before. Then code moves an accepted script to `hint_script` and empties `repro_script`, so nothing
+  that judges a patch can find one.
+- PATCH shows the script as unverified: for `v1` the script and its failure on the current code, for `flip` (STRONG or
+  WEAK) the program, today's value and the probable value. The words "must pass after your fix" do not appear.
 - The script is not run after a patch. It has no part in whether an attempt is accepted, in the choice of the best
   attempt, in the history for the next attempt, in REFLECT, or in any rewrite of the script.
-- An attempt is accepted if it applies and no existing test newly fails. If no related test is found, nothing can accept
-  it: the agent uses its remaining attempts and submits the best one, as it does today without a script.
+- `v1`: an attempt is accepted if it applies and no existing test newly fails. If no related test is found, nothing can
+  accept it: the agent uses its remaining attempts and submits the best one, as it does without a script.
+- `flip`: the only labels left are `low_confidence` and `failed`. `needs_review` also needs a script that passes, so a patch
+  that makes an existing test newly fail is `failed`, even if that test expects the old behaviour.
 - `verification_mode` is always `regression_only`, and the dashboard calls the script an unverified hint.
-- `HARNESS_SBFL=1` traces an accepted script, so it has nothing to trace. Phase 4 runs have it off.
+- `HARNESS_SBFL=1` still traces an accepted script, because that only adds code to the prompt.
 
-**Tests:** with `0`, a failing script does not reject a patch, a passing script does not accept one, and a newly failing
-test still rejects it. The PATCH prompt has the hint wording. With `1`, prompts and decisions are the same as today.
-
-**Comparisons:** B1 and B2 ran with the old behaviour (`1`). A new run with `0` differs from them in this too, so say so
-wherever they are compared.
+**Comparisons:** B1 and B2 ran with `1`. A new run with `0` differs from them in this too, so say so wherever they are
+compared.
 
 ---
 
-## D3. Trace walk (`HARNESS_TRACE=1`, STRONG scripts only)
+## D3. Trace walk (`HARNESS_TRACE=1`, STRONG and WEAK `flip` scripts)
+
+D3 comes right after D1. The walk starts from a STRONG or WEAK `flip` script. Its result is used only to raise functions in
+the ranking and to add hints to prompts. It never accepts or rejects a patch, and never removes a function.
+
+**Why WEAK scripts too.** On the 15 issues of the D2b test, the final script showed the real bug (its result changes with the
+gold patch) in 2 of 3 STRONG, 5 of 5 WEAK and 1 of 7 NONE cases. A WEAK script often shows the bug and is only wrong about
+the right value, which the walk does not need. NONE scripts are not used.
 
 Start at the CHECK line of the flipped script and walk back through the code that produced `got`.
 
@@ -414,7 +424,7 @@ Start at the CHECK line of the flipped script and walk back through the code tha
 - First do a counting run. Up to 300,000 line events: record everything. Above that: record values only
   for calls that were still open at the failure, for functions in files that retrieval picked, and for
   the last 100,000 events. Mark the trace `partial`. Stop any run after 120 seconds.
-- Report the event counts for the D2 test issues before building the walker.
+- Report the event counts for the D2 and D2b test issues before building the walker.
 
 **Walker** (runs on the host with `ast` over `cache/repos/<id>`)
 1. Take the names read on the current line.
@@ -428,7 +438,7 @@ Start at the CHECK line of the flipped script and walk back through the code tha
 **Output**
 - Functions ranked by distance from the failure, and a value trail of at most 8 lines, such as:
   `a: 5 (f1) -> 2000 (f2) -> 2001 (f6) -> fails in f8`
-- The top 10 functions get a higher retrieval rank. **Never remove a function for being off the
+- The top 10 functions get a higher retrieval rank, and the value trail goes into the prompt as a hint. **Never remove a function for being off the
   path:** bugs caused by missing code are never on it.
 
 **Unit test from the original sketch.** `f1` returns `a=5, b=1`. `f3`, `f4` and `f5` feed only `b`.
@@ -437,7 +447,8 @@ Start at the CHECK line of the flipped script and walk back through the code tha
 absent. Add tests for: `self.x` set in another method, a list changed in place, recursion, a trace
 that hits the limit, and an object whose `__repr__` raises.
 
-**Test on the STRONG issues from D2:** how often a gold function is in the top 5 and top 10, against
+**Test on the STRONG and WEAK issues from D2 and D2b,** reported separately: how often a gold function is in the top 5
+and top 10, against
 the most-called functions (what `HARNESS_SBFL` uses today) and against retrieval alone.
 
 ---

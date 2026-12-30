@@ -85,7 +85,7 @@ that is shown to the reviewer and does not change the label.
 | `HARNESS_TRACE` | `0` / `1` (needs `flip`) | D3 |
 | `HARNESS_PATCH` | `v1` / `steps` | D4 |
 | `HARNESS_BEHAVIOR` | `0` / `1` (needs `flip`) | D5 |
-| `HARNESS_V1_SCRIPT_VETO` | `1` (old behaviour, default in code) / `0` (run scripts for new runs; `v1` only) | not built yet |
+| `HARNESS_SCRIPT_VETO` | `1` (old behaviour, default in code) / `0` (run scripts for new runs; `v1` and `flip`) | after D2b |
 
 Older flags stay as they are: `HARNESS_LINT`, `HARNESS_FOCUS`, `HARNESS_SAMPLES`, `HARNESS_SBFL`.
 Phase 4 runs use `LINT=1 FOCUS=0 SAMPLES=1 SBFL=0 MAX_ATTEMPTS=3`. Record all flags, the model alias
@@ -122,7 +122,7 @@ and the thinking mode in `run_config`.
 | D1 retrieval v2 | todo | | |
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
 | D2b flipped reproduction, last version (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2b:"` | 15 new dev issues (`data/dev15b.json`), one run. `flip`: 3 STRONG (2 good), 5 WEAK (1 good), 7 NONE. `v1`: 13 accepted, 2 good. Needed 4 good STRONG, so `flip` stays off and D1 is next. See `results/d2b/` |
-| D3 trace walk | todo | | |
+| D3 trace walk | todo, right after D1 | | Starts from STRONG or WEAK `flip` scripts; only raises rankings and adds hints |
 | D4 patch in steps | todo | | |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
@@ -255,3 +255,14 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - `v1` scripts over all dev issues so far: 5 of 26 accepted were good. They stay hint-only.
 - The official patch of sympy-15678 fixes only one of the two complaints in the issue, so a script about the other one fails
   with it.
+- Human decision, 2026-12-30, after the D2b result: `flip` cannot judge patches either. The flag became `HARNESS_SCRIPT_VETO`
+  (it replaces the planned `HARNESS_V1_SCRIPT_VETO`). With `0` no script, `v1` or `flip`, can accept or reject a patch or give
+  the label `verified`. Under `flip` that leaves only `low_confidence` and `failed`: a patch that makes an old test newly
+  fail is `failed`, even if the test expects the old behaviour (as on sympy-12481). `run_baselines.sh` is pinned to `1`.
+- D2b test, final scripts that showed the real bug: 2 of 3 STRONG, 5 of 5 WEAK, 1 of 7 NONE. That is why D3 also starts from
+  WEAK scripts.
+- `HARNESS_SCRIPT_VETO=0` ran live on two dev issues (sympy-21379 `v1`, django-12284 `flip`): the script was in the prompt as
+  a hint and never ran on a patch. Neither run got an accepted patch, so acceptance by tests alone ran only in unit tests.
+- Found there, not fixed: a test file that gives no readable result before and after the patch counts as a new failure if it
+  exits with an error. `tests/gis_tests` can never run in the Django images (no GIS database), so whenever it is picked as a
+  related test, every patch is rejected. With the veto off the tests are the only judge, so this matters more now.

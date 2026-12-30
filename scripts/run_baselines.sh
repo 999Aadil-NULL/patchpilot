@@ -30,6 +30,7 @@ mapfile -t IDS < <(uv run python -c "from scripts.run_batch import load_ids; pri
 
 # CLAUDE.md section 4. The environment wins over .env, so every setting that matters is set here.
 export HARNESS_LINT=1 HARNESS_FOCUS=0 HARNESS_SAMPLES=1 HARNESS_SBFL=0 HARNESS_EDIT_FORMAT=text MAX_ATTEMPTS=3
+export HARNESS_SCRIPT_VETO=1   # B1 and B2 are the old pipeline; new runs use 0
 export LLM_THINKING=off LLM_THINKING_JSON="" LLM_THINKING_PATCH="" LLM_THINK_TOKENS=6144 LLM_TIMEOUT_S=900 LLM_CACHE=1
 for r in PLANNER CODER; do
   export "${r}_BASE_URL=http://127.0.0.1:8080/v1" "${r}_API_KEY=local" "${r}_REASONING_EFFORT="

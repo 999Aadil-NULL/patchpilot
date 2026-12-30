@@ -197,7 +197,8 @@ def checks_text(checks: dict) -> str:
     passes = {True: "passes after the patch", False: "still fails after the patch", None: "not run on the patch"}
     n = checks.get("tests_compared", 0)
     files = ", ".join(f"`{f}`" for f in checks.get("test_files", []))
-    return (f"- Script: {checks.get('script', 'NONE')}, {passes[checks.get('script_passes')]}\n"
+    script = "shown as a hint only" if checks.get("script_only_a_hint") else passes[checks.get("script_passes")]
+    return (f"- Script: {checks.get('script', 'NONE')}, {script}\n"
             f"- Related tests: {TESTS_TEXT.get(checks.get('related_tests', ''), 'not run')}"
             + (f" ({n} tests compared in {files})" if n else ""))
 
@@ -329,6 +330,10 @@ def render_run(run_id: str) -> None:
                 if state.repro_base:
                     st.markdown("**Base commit result** (expected to fail):")
                     st.code(state.repro_base.failure_summary or "(no output)", language="text")
+            elif state.hint_script:
+                st.warning("Unverified hint: this script was shown to the model, but it has no say in whether a patch is "
+                           "accepted. The existing tests decide.")
+                st.code(state.hint_script, language="python")
             elif state.status != "reproducing":
                 st.warning(f"Script grade: {state.repro_grade}. It cannot confirm a patch, so the best label is "
                            "low confidence." if state.repro_grade else
@@ -340,7 +345,7 @@ def render_run(run_id: str) -> None:
                                                                if t.failed else ""))
                 st.caption(f"today: `{t.buggy[:200]}` · expected: `{t.expected[:200]}` · second reading: "
                            f"`{t.blind_answer[:200] or '-'}`")
-                if t.script and t.script != state.repro_script:
+                if t.script and t.script not in (state.repro_script, state.hint_script):
                     st.code(t.script, language="python")
 
     # attempts

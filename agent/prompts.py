@@ -253,8 +253,9 @@ def patch_system(edit_format: str) -> str:
 
 
 def patch_user(issue: Issue, plan, context: str, repro_script: str, repro_base_summary: str,
-               history: str = "", edit_format: str = "text", hint=None) -> str:
-    """`hint` is a WEAK ReproCase (flip only): shown, but the patch is not checked against it."""
+               history: str = "", edit_format: str = "text", hint=None, hint_script: str = "",
+               hint_failure: str = "") -> str:
+    """`hint` (a ReproCase of flip) and `hint_script` (v1) are shown, but the patch is not checked against them."""
     repro = ""
     edits = "edit_file calls" if edit_format == "tool" else "edit blocks"
     if repro_script:
@@ -264,6 +265,10 @@ def patch_user(issue: Issue, plan, context: str, repro_script: str, repro_base_s
         repro = (f"## Unconfirmed demonstration of the bug (only a hint, it may misread the issue)\n```python\n"
                  f"{hint.setup}\n{hint.body}\n```\nToday `got` is {hint.buggy}. After the fix it should probably be "
                  f"{hint.expected}.\n\n")
+    elif hint_script:
+        repro = (f"## Unverified script (only a hint: it may be wrong or misread the issue, and your fix does not have to "
+                 f"make it succeed)\n```python\n{hint_script}\n```\nOn the current code it ends with:\n```\n"
+                 f"{hint_failure[-3000:]}\n```\n\n")
     hist = ""
     if history:
         hist = (f"## Previous attempts (the tree has been reset to the original code)\n{history}\n\n"

@@ -154,7 +154,7 @@ def summarize(iid: str, run_id: str, duration: float, note: str) -> dict:
         result_label=s.result_label, repro_grade=s.repro_grade, stopped_after=s.stopped_after,
         resolved=bool(s.oracle and s.oracle.resolved), oracle_ran=s.oracle is not None,
         gold_file_found=bool(s.context and gold & set(s.context.candidate_files)),
-        repro_valid=bool(s.repro_script), attempts=len(s.attempts),
+        repro_valid=bool(s.repro_script or s.hint_script), attempts=len(s.attempts),
         attempts_applied=sum(1 for a in s.attempts if a.diff.strip() and not a.apply_errors),
         tokens_in=s.tokens_in, tokens_out=s.tokens_out, failure_reason=s.failure_reason or note,
         lint_repairs=count_lint_repairs(run_id), run_config=s.run_config,

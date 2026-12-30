@@ -102,7 +102,7 @@ def _ok(status: str) -> bool:
 
 class Orchestrator:
     stop_after: str = ""
-    _hint: ReproCase | None = None   # a WEAK script (flip only)
+    _hint: ReproCase | None = None   # flip only: a WEAK script, or any script with HARNESS_SCRIPT_VETO=0
 
     def __init__(self, instance_id: str, run_id: str | None = None, stop_after: str = ""):
         """`stop_after="reproduce"` ends the run after REPRODUCE: no patch and no grading."""
@@ -198,6 +198,8 @@ class Orchestrator:
         # narrowing happens after REPRODUCE so that it can see functions the repro traced
         if config.HARNESS_SBFL:
             self._refine_from_trace()
+        if not config.HARNESS_SCRIPT_VETO:
+            self._script_as_hint()
         self.patch_context = self.context_text
         if config.HARNESS_FOCUS:
             self._stage("localizing")
@@ -205,6 +207,19 @@ class Orchestrator:
             self._focus(plan)
             self.ev("end")
         return plan
+
+    def _script_as_hint(self) -> None:
+        """HARNESS_SCRIPT_VETO=0: from here on there is no script that could judge a patch, only one to show."""
+        st = self.state
+        if not st.repro_script:
+            return
+        st.hint_script, st.repro_script = st.repro_script, ""
+        st.hint_failure = st.repro_base.failure_summary if st.repro_base else ""
+        st.repro_base = None
+        if st.repro_grade == "STRONG":
+            self._hint = next(t for t in st.repro_tries if t.grade == "STRONG")
+        self.ev("info", message="script_is_hint", grade=st.repro_grade)
+        self._save()
 
     def _run(self) -> None:
         plan = self._prepare()
@@ -245,8 +260,8 @@ class Orchestrator:
 
         if accepted and target is not None:
             self._stage("awaiting_review")
-            self.ev("info", message=(f"{target.result_label or 'verified'} patch ready for human review"),
-                    attempt=target.n)
+            what = target.result_label or ("verified" if config.HARNESS_SCRIPT_VETO else "tests-only")
+            self.ev("info", message=f"{what} patch ready for human review", attempt=target.n)
         else:
             self.state.failure_reason = self.state.failure_reason or \
                 f"no attempt passed verification after {len(self.state.attempts)} attempt(s)"
@@ -272,7 +287,7 @@ class Orchestrator:
     def _label(self, att: Attempt) -> None:
         """Set result_label and checks_run from the check results alone."""
         applied = bool(att.diff.strip()) and not att.apply_errors
-        strong = self.state.repro_grade == "STRONG"
+        strong = self.state.repro_grade == "STRONG" and config.HARNESS_SCRIPT_VETO
         att.new_failures = list(self._new_failures.get(att.n, [])) if att.regression is not None else []
         compared = self._tests_compared.get(att.n, 0) if att.regression is not None else 0
         if not applied or (att.repro is not None and not att.repro.passed and att.regression is None):
@@ -289,6 +304,8 @@ class Orchestrator:
             "related_tests": tests, "test_files": att.regression_files, "tests_compared": compared,
             "new_failures": len(att.new_failures),
         }
+        if not config.HARNESS_SCRIPT_VETO:
+            att.checks_run["script_only_a_hint"] = True
         att.result_label = flip.label(applied=applied, strong=strong, tests=tests,
                                       script_passed=att.repro.passed if att.repro is not None else None)
         self.ev("info", message="result_label", attempt=att.n, label=att.result_label, **att.checks_run)
@@ -546,7 +563,8 @@ class Orchestrator:
             {"role": "system", "content": prompts.patch_system(config.HARNESS_EDIT_FORMAT)},
             {"role": "user", "content": prompts.patch_user(self.issue, plan, self.patch_context,
                                                            self.state.repro_script, repro_summary, self._history(),
-                                                           config.HARNESS_EDIT_FORMAT, self._hint)},
+                                                           config.HARNESS_EDIT_FORMAT, self._hint,
+                                                           self.state.hint_script, self.state.hint_failure)},
         ]
         if config.HARNESS_SAMPLES > 1:
             return self._sampled_attempt(n, plan, messages)

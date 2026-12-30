@@ -97,12 +97,15 @@ if HARNESS_EDIT_FORMAT not in ("text", "tool"):
 HARNESS_REPRO: str = _env("HARNESS_REPRO") or "v1"
 if HARNESS_REPRO not in ("v1", "flip"):
     raise ValueError(f"HARNESS_REPRO must be v1 or flip, not {HARNESS_REPRO!r}")
+# 1 = an accepted script must pass after the patch; 0 = scripts (v1 and flip) are only shown and the existing tests decide
+HARNESS_SCRIPT_VETO: bool = (_env("HARNESS_SCRIPT_VETO") or "1") == "1"
 
 
 def run_config() -> dict:
     """Flags and model ids, recorded on every run so results can be attributed."""
     return {"HARNESS_LINT": HARNESS_LINT, "HARNESS_FOCUS": HARNESS_FOCUS, "HARNESS_SAMPLES": HARNESS_SAMPLES,
             "HARNESS_SBFL": HARNESS_SBFL, "HARNESS_EDIT_FORMAT": HARNESS_EDIT_FORMAT, "HARNESS_REPRO": HARNESS_REPRO,
+            "HARNESS_SCRIPT_VETO": HARNESS_SCRIPT_VETO,
             "LLM_THINKING": LLM_THINKING,
             "LLM_THINKING_JSON": thinking_for("json"), "LLM_THINKING_PATCH": thinking_for("patch"),
             "LLM_SAMPLING": LLM_SAMPLING, "LLM_CONTEXT": LLM_CONTEXT,

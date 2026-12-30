@@ -124,6 +124,9 @@ class RunState(BaseModel):
     tokens_out: int = 0
     verification_mode: Literal["repro+regression", "regression_only"] = "repro+regression"
     run_config: dict = {}   # harness flags + model ids
+    # HARNESS_SCRIPT_VETO=0: the accepted script and its failure at base. repro_script is then empty
+    hint_script: str = ""
+    hint_failure: str = ""
     stopped_after: str = ""       # "reproduce" when the run was asked to stop there
     # D2, only filled with HARNESS_REPRO=flip
     repro_grade: str = ""         # STRONG | WEAK | NONE. repro_script is set only for STRONG

@@ -24,7 +24,8 @@ def main() -> int:
     if st.failure_reason:
         t.add_row("failure_reason", st.failure_reason[:300])
     t.add_row("candidate files", ", ".join(st.context.candidate_files) if st.context else "-")
-    t.add_row("repro", st.repro_grade or ("valid" if st.repro_script else "none (regression-only)"))
+    t.add_row("repro", st.repro_grade or ("valid" if st.repro_script else
+                                          "valid, only a hint" if st.hint_script else "none (regression-only)"))
     for a in st.attempts:
         t.add_row(f"attempt {a.n}",
                   f"edits={len(a.edits)} apply_errors={len(a.apply_errors)} "
