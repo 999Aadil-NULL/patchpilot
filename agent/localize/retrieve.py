@@ -157,6 +157,11 @@ def _chunks_text(chunks: list[CodeChunk], max_chars: int = CHUNK_PROMPT_CHARS) -
 
 
 # ------------------------------------------------------------------ main entry
+def plan_query(plan: Plan) -> str:
+    """The text that chunks are ranked by."""
+    return f"{plan.summary}\n{plan.hypothesis}\n{' '.join(plan.search_terms)}"
+
+
 def localize(issue: Issue, plan: Plan, repo_dir: Path, *, run_id: str | None = None) -> ContextBundle:
     repo_dir = Path(repo_dir)
 
@@ -195,8 +200,7 @@ def localize(issue: Issue, plan: Plan, repo_dir: Path, *, run_id: str | None = N
     ev("info", step="file_pick", candidate_files=cand)
 
     # 3. embedding rank
-    query = f"{plan.summary}\n{plan.hypothesis}\n{' '.join(plan.search_terms)}"
-    chunks = rank_chunks(repo_dir, cand, query, top_k=TOP_CHUNKS)
+    chunks = rank_chunks(repo_dir, cand, plan_query(plan), top_k=TOP_CHUNKS)
     ev("info", step="embed_rank", chunks=[f"{c.file_path}:{c.symbol} ({c.score})" for c in chunks])
 
     # 4. exploration loop

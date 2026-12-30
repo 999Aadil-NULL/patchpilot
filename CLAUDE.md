@@ -287,3 +287,6 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - The bug was not rare: `tests/gis_tests` ranks first for `django/db/models/expressions.py` and `fields/__init__.py`.
 - Found there, not fixed: the parser never sees the result of the last test of a sympy file when it passes (`ok   [OK]` on one
   line). If a patch breaks only that test, it is not counted as a new failure.
+- D1b (human decision, 2026-12-30): a prompt budget test on 50 fresh issues of `data/dev_extra.json`; the other 44 stay unused.
+  Flag `HARNESS_FILL` (`0`, `v1`, `merge`; default `0`). Before the run, on the used-up `dev100` (tuning / check half), all lines
+  visible: (a) 32 / 28, (b) 35 / 32, (c) 43 / 39. These are not evidence.

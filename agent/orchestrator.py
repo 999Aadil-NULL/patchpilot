@@ -21,7 +21,9 @@ from agent.guards import describe_errors, syntax_check
 from agent.events import emit, save_json, save_step, write_state
 from agent.localize.focus import EditLocations, focus_context, validate_locations
 from agent.localize.repomap import build_repomap, is_test_path, render
-from agent.localize import v2
+from agent.localize import fill, v2
+from agent.localize.ast_index import rank_chunks
+from agent.localize import retrieve
 from agent.localize.retrieve import _chunks_text, localize
 from agent.localize.trace import TracedCall, refine_context, trace_repro
 from agent.oracle import grade
@@ -212,6 +214,8 @@ class Orchestrator:
             self.ev("start")
             self.state.context = localize(self.issue, plan, self.repo_dir, run_id=self.run_id)
             save_step(self.run_id, "localizing", "result", {"issue": self.issue, "plan": plan}, self.state.context)
+            if config.HARNESS_FILL != "0":
+                self._rank_for_fill(plan)
             self.context_text = self._build_context(self.state.context)
             self.ev("end")
 
@@ -248,6 +252,14 @@ class Orchestrator:
         self.ev("result", candidate_files=ctx.candidate_files, n_chunks=len(ctx.chunks),
                 chunks=[f"{c.file_path}:{c.symbol} ({c.score})" for c in ctx.chunks])
         self.ev("end")
+
+    def _rank_for_fill(self, plan: Plan) -> None:
+        """HARNESS_FILL: rank everything that may fill the prompt."""
+        ctx = self.state.context
+        assert ctx is not None
+        self._ranked = rank_chunks(self.repo_dir, ctx.candidate_files, retrieve.plan_query(plan), top_k=10**5)
+        self._ranked_v2 = (v2.rank(self.issue.problem_statement, self.repo_dir).chunks
+                           if config.HARNESS_FILL == "merge" else [])
 
     def _script_as_hint(self) -> None:
         """HARNESS_SCRIPT_VETO=0: from here on there is no script that could judge a patch, only one to show."""
@@ -355,6 +367,14 @@ class Orchestrator:
     def _build_context(self, ctx: ContextBundle) -> str:
         if config.HARNESS_RETRIEVAL == "v2":     # already packed to its budget, whole chunks only
             return prompts.context_block(_chunks_text(ctx.chunks, max_chars=10**9), "")
+        facts = [ln for ln in ctx.notes.splitlines() if ln.startswith("DOES NOT EXIST:")]
+        facts_text = "## Verified facts\n" + "\n".join(facts) + "\n\n" if facts else ""
+        if config.HARNESS_FILL != "0":
+            args = (ctx.candidate_files, ctx.chunks, self._ranked)
+            chosen = (fill.fill_v1(*args, self.repo_dir, config.RETRIEVAL_TOKENS) if config.HARNESS_FILL == "v1" else
+                      fill.merge(*args, self._ranked_v2, self.repo_dir, config.RETRIEVAL_TOKENS))
+            self.ev("info", message="prompt_filled", chunks=[f"{c.file_path}:{c.symbol}" for c in chosen])
+            return prompts.context_block(_chunks_text(chosen, max_chars=10**9), "") + facts_text
         files_text = []
         budget = CONTEXT_MAX_CHARS
         full_files: set[str] = set()
@@ -371,11 +391,7 @@ class Orchestrator:
         chunks = [c for c in ctx.chunks if c.file_path not in full_files]
         # coder needs complete chunks to copy SEARCH lines verbatim → generous per-chunk limit
         chunks_text = _chunks_text(chunks, max_chars=CODER_CHUNK_CHARS)[:max(budget, 5000)]
-        missing = [ln for ln in ctx.notes.splitlines() if ln.startswith("DOES NOT EXIST:")]
-        out = prompts.context_block(chunks_text, "\n\n".join(files_text))
-        if missing:
-            out += "## Verified facts\n" + "\n".join(missing) + "\n\n"
-        return out
+        return prompts.context_block(chunks_text, "\n\n".join(files_text)) + facts_text
 
     def _refine_from_trace(self) -> None:
         """Add functions the failing repro executed to the context. No valid repro, or any failure: no-op."""

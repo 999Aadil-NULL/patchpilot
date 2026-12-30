@@ -10,4 +10,5 @@ data/*
 !data/dev100.json
 !data/dev15.json
 !data/dev15b.json
+!data/dev_extra.json
 docs/PROMPTS-phase3.md

@@ -101,7 +101,12 @@ if HARNESS_REPRO not in ("v1", "flip"):
 HARNESS_RETRIEVAL: str = _env("HARNESS_RETRIEVAL") or "v1"
 if HARNESS_RETRIEVAL not in ("v1", "v2"):
     raise ValueError(f"HARNESS_RETRIEVAL must be v1 or v2, not {HARNESS_RETRIEVAL!r}")
-RETRIEVAL_TOKENS: int = int(_env("RETRIEVAL_TOKENS") or "6000")   # v2 only: code shown in prompts
+RETRIEVAL_TOKENS: int = int(_env("RETRIEVAL_TOKENS") or "6000")   # code shown in prompts, for v2 and HARNESS_FILL
+# with HARNESS_RETRIEVAL=v1: 0 = its old prompt; v1 = filled up to RETRIEVAL_TOKENS; merge = v1 and v2 results together,
+# up to twice RETRIEVAL_TOKENS (agent/localize/fill.py)
+HARNESS_FILL: str = _env("HARNESS_FILL") or "0"
+if HARNESS_FILL not in ("0", "v1", "merge"):
+    raise ValueError(f"HARNESS_FILL must be 0, v1 or merge, not {HARNESS_FILL!r}")
 # 1 = an accepted script must pass after the patch; 0 = scripts (v1 and flip) are only shown and the existing tests decide
 HARNESS_SCRIPT_VETO: bool = (_env("HARNESS_SCRIPT_VETO") or "1") == "1"
 
@@ -112,6 +117,7 @@ def run_config() -> dict:
             "HARNESS_SBFL": HARNESS_SBFL, "HARNESS_EDIT_FORMAT": HARNESS_EDIT_FORMAT, "HARNESS_REPRO": HARNESS_REPRO,
             "HARNESS_SCRIPT_VETO": HARNESS_SCRIPT_VETO,
             "HARNESS_RETRIEVAL": HARNESS_RETRIEVAL, "RETRIEVAL_TOKENS": RETRIEVAL_TOKENS,
+            "HARNESS_FILL": HARNESS_FILL,
             "LLM_THINKING": LLM_THINKING,
             "LLM_THINKING_JSON": thinking_for("json"), "LLM_THINKING_PATCH": thinking_for("patch"),
             "LLM_SAMPLING": LLM_SAMPLING, "LLM_CONTEXT": LLM_CONTEXT,

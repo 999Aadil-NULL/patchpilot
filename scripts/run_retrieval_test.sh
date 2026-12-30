@@ -7,7 +7,7 @@
 # Resumable: issues that already have a file in runs/d1/<half>/<version>/ are skipped. Results: scripts/eval_retrieval.py.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-[ $# -ge 1 ] || { echo "usage: $0 tune|check [version...]" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: $0 tune|check|extra [version...]" >&2; exit 2; }
 HALF=$1; shift
 [ $# -gt 0 ] || set -- v1-nollm v1-full v2
 mkdir -p runs/d1

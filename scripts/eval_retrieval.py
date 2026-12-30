@@ -19,9 +19,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from agent import config, llm, prompts
-from agent.config import CACHE_DIR, RUNS_DIR
+from agent.config import CACHE_DIR, DATA_DIR, RUNS_DIR
 from agent.dataset import get_issue, get_raw
-from agent.localize import retrieve, v2
+from agent.localize import fill, retrieve, v2
 from agent.localize.ast_index import rank_chunks
 from agent.localize.repomap import build_repomap
 from agent.orchestrator import CODER_CHUNK_CHARS, CONTEXT_MAX_CHARS, FULL_FILE_MAX_LINES
@@ -36,6 +36,8 @@ Span = tuple[str, int, int]
 
 
 def ids_of(half: str) -> list[str]:
+    if half == "extra":
+        return json.loads((DATA_DIR / "dev_extra.json").read_text(encoding="utf-8"))["test"]
     ids = order()
     return ids[:HALF] if half == "tune" else ids[HALF:]
 
@@ -105,14 +107,14 @@ RUN = {"v1-nollm": lambda iid: run_v1(iid, None), "v1-full": run_v1_full, "v2": 
 
 
 def guard(half: str) -> None:
-    """The check half runs once, on committed code."""
-    if half != "check":
+    """The check half and the fresh issues run once, on committed code."""
+    if half == "tune":
         return
     git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True, timeout=30).stdout.strip()  # noqa: E731
     if git("status", "--porcelain", "--", "agent", "scripts"):
         sys.exit("STOP: commit the code before the check half runs")
     now = git("rev-parse", "HEAD:agent") + git("rev-parse", "HEAD:scripts")
-    mark = OUT / "check" / "code"
+    mark = OUT / half / "code"
     mark.parent.mkdir(parents=True, exist_ok=True)
     if not mark.exists():
         mark.write_text(now)
@@ -266,19 +268,91 @@ def report(half: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+# ------------------------------------------------------------------ prompt budget test (HARNESS_FILL)
+def fill_chunks(which: str, iid: str, v1_out: dict, v2_out: dict) -> list[CodeChunk]:
+    """The prompt's chunks, from the pipeline's own code. `v1x2` is only for information: v1 alone in the budget of merge."""
+    get = lambda ds: [_load(d, iid, None) for d in ds]  # noqa: E731
+    args, n = (v1_out["files"], get(v1_out["chunks"]), get(v1_out["ranked"])), config.RETRIEVAL_TOKENS
+    if which == "merge":
+        return fill.merge(*args, get(v2_out["ranked"]), repo_of(iid), n)
+    return fill.fill_v1(*args, repo_of(iid), 2 * n if which == "v1x2" else n)
+
+
+def choose(old: int, filled: int, merged: int) -> str:
+    """The rule, fixed before the run."""
+    if merged >= filled + 4:
+        return "merge"
+    return "v1" if filled >= old + 3 else "0"
+
+
+def fill_report(half: str) -> str:
+    """(a) the v1 prompt as it is, (b) filled to 6,000 tokens, (c) merged with v2, 12,000 tokens."""
+    names = {"0": "(a) v1 today", "v1": "(b) v1 filled", "merge": "(c) v1 and v2 merged", "v1x2": "v1 filled to 12,000"}
+    s: dict[str, dict[str, dict]] = {k: {} for k in names}
+    sizes: dict[str, list[float]] = {k: [] for k in names}
+    runs = {}
+    for iid in ids_of(half):
+        paths = [OUT / half / v / f"{iid}.json" for v in ("v1-full", "v2")]
+        if not all(p.exists() for p in paths):
+            continue
+        a, b = runs[iid] = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
+        for k in names:
+            if k == "0":
+                chunks = v2.pack(v1_chunks(a, iid, True, False, 10**6, CONTEXT_MAX_CHARS, fill=False),
+                                 int(CONTEXT_MAX_CHARS / v2.CHARS_PER_TOKEN))
+            else:
+                chunks = fill_chunks(k, iid, a, b)
+            s[k][iid] = score(iid, spans(chunks))
+            sizes[k].append(sum(v2._size(c) for c in chunks) / v2.CHARS_PER_TOKEN)
+    ids = list(runs)
+    n = {k: sum(r["lines"] for r in s[k].values()) for k in names}
+    timed = [i for i in ids if not runs[i][0].get("cached_calls")] or ids
+    t1, t2 = (sum(runs[i][j]["seconds"] for i in timed) / max(1, len(timed)) for j in (0, 1))
+    row = lambda name, f: f"| {name} | " + " | ".join(f(k) for k in names) + " |"  # noqa: E731
+    out = [f"# How much code the prompt shows: {half}, {len(ids)} issues", "",
+           "Written by `scripts/eval_retrieval.py --fill-report`. The last column is for information only.", "",
+           row("", lambda k: names[k]), "|---|" + "---|" * len(names),
+           row("Gold file found", lambda k: count(s[k], "file")),
+           row("Gold function found", lambda k: count(s[k], "function")),
+           row("**All lines to edit visible**", lambda k: count(s[k], "lines")),
+           row("Tokens of code, median", lambda k: f"{sorted(sizes[k])[len(ids) // 2]:.0f}"),
+           row("Tokens of code, largest", lambda k: f"{max(sizes[k]):.0f}"),
+           row(f"Retrieval time per issue, mean of {len(timed)}", lambda k: f"{t1 + t2 * (k == 'merge'):.1f} s"), "",
+           f"(b) against (a): {n['v1'] - n['0']:+d}, needed +3. (c) against (b): {n['merge'] - n['v1']:+d}, needed +4. "
+           f"By the rule: `HARNESS_FILL={choose(n['0'], n['v1'], n['merge'])}`.", ""]
+    for repo in sorted({i.split("__")[0] for i in ids}):
+        part = [i for i in ids if i.startswith(repo + "__")]
+        out.append(f"- {repo} ({len(part)} issues), all lines visible: "
+                   + ", ".join(f"{names[k]} {sum(s[k][i]['lines'] for i in part)}" for k in names))
+    out.append("")
+    for new, old in (("v1", "0"), ("merge", "v1")):
+        won = [i for i in ids if s[new][i]["lines"] and not s[old][i]["lines"]]
+        lost = [i for i in ids if s[old][i]["lines"] and not s[new][i]["lines"]]
+        out += [f"**{names[new]} against {names[old]}:** won {len(won)} ({', '.join(won) or 'none'}); "
+                f"lost {len(lost)} ({', '.join(lost) or 'none'})", ""]
+    errors = [f"{i}: {runs[i][0]['error']}" for i in ids if runs[i][0].get("error")]
+    out += [f"**v1 ended with an error ({len(errors)}):** {'; '.join(errors) or 'none'}", "",
+            row("Issue", lambda k: names[k]), "|---|" + "---|" * len(names)]
+    word = lambda r: "lines" if r["lines"] else "function" if r["function"] else "file" if r["file"] else "-"  # noqa: E731
+    out += [row(i, lambda k: word(s[k][i])) for i in ids]
+    return "\n".join(out) + "\n"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--half", choices=["tune", "check"], default="tune")
+    ap.add_argument("--half", choices=["tune", "check", "extra"], default="tune")
     ap.add_argument("--checkout", action="store_true")
     ap.add_argument("--run", nargs="+", choices=list(RUN), default=[])
     ap.add_argument("--only", nargs="+", default=[])
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--packings", action="store_true", help="v1 packings, tuning half only")
+    ap.add_argument("--fill-report", nargs="?", const="-", help="prompt budget test: old v1, filled v1, v1 and v2 merged")
     ap.add_argument("--report", nargs="?", const="-", help="print the tables, or write them to this file")
     args = ap.parse_args()
     if args.checkout:
         with ThreadPoolExecutor(4) as ex:
-            for iid, r in zip(order(), ex.map(checkout, order())):
+            ids = ids_of("extra") if args.half == "extra" else order()
+            for iid, r in zip(ids, ex.map(checkout, ids)):
                 if r != "there":
                     print(iid, r, flush=True)
         return 0
@@ -290,6 +364,9 @@ def main() -> int:
     if args.report:
         text = report(args.half)
         print(text) if args.report == "-" else Path(args.report).write_text(text, encoding="utf-8")
+    if args.fill_report:
+        text = fill_report(args.half)
+        print(text) if args.fill_report == "-" else Path(args.fill_report).write_text(text, encoding="utf-8")
     return 0
 
 

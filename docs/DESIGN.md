@@ -238,6 +238,29 @@ than with `v1-full`. **GATE.**
 **Also report:** the issues that `v2` loses and `v1-full` had, the time per issue, and, for information only, what the real
 v1 prompt shows today without the 6,000-token limit (up to 60,000 characters).
 
+
+---
+
+## D1b. Prompt budget (`HARNESS_FILL`, with `HARNESS_RETRIEVAL=v1`)
+
+After D1: the old v1 prompt is seldom full (about 3,700 tokens at the median), and v1 and `v2` miss different issues.
+
+| | `HARNESS_FILL` | The prompt shows |
+|---|---|---|
+| (a) | `0` | v1 as it is today |
+| (b) | `v1` | the same results in v1's order (small files whole, best chunks, explored chunks), then the next best chunks of its first 5 candidate files, up to 6,000 tokens (`RETRIEVAL_TOKENS`) |
+| (c) | `merge` | what (b) shows, what `v2` shows in 6,000 tokens, then the rest of both rankings in turn, up to 12,000 tokens. No line twice |
+
+The code is `agent/localize/fill.py`; the test scores the pipeline's own code. `merge` runs both retrievals. PLAN stays first, as in v1.
+
+**Test.** `data/dev_extra.json` holds the 94 eligible issues that `dev100` did not use. 50 of them, drawn with seed 2027, are
+for this test; the other 44 stay unused. One run on committed code, full v1 with ornith9b, scores as in D1. No Docker, no patches.
+
+**Rule, fixed before the run:** choose (b) if it shows all lines to edit on at least 3 more issues than (a). Choose (c) if it
+shows them on at least 4 more than (b). Otherwise keep the simpler one.
+
+For information only: v1 alone filled to 12,000 tokens, which shows how much of (c) comes from the larger budget.
+
 ---
 
 ## D2. Flipped reproduction (`HARNESS_REPRO=flip`)
