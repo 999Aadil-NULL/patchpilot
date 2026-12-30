@@ -88,12 +88,20 @@ def _module_names(path: str) -> list[str]:
     return [p.replace("/", ".")]
 
 
+# sympy ends the line of a file's last test with "[OK]" or "[FAIL]"; swebench's parser wants the result at the end
+_SYMPY_FILE_END_RE = re.compile(r"^(test_.*?)[ \t]*\[(?:OK|FAIL)\][ \t]*$", re.M)
+
+
 def _parse_statuses(repo: str, output: str) -> dict[str, str]:
+    """Test → status, read by swebench's parser, which official grading uses too. Unlike there, the last test of a sympy
+    file counts."""
     from swebench.harness.log_parsers.python import MAP_REPO_TO_PARSER_PY
 
     parser = MAP_REPO_TO_PARSER_PY.get(repo)
     if parser is None:
         return {}
+    if repo == "sympy/sympy":
+        output = _SYMPY_FILE_END_RE.sub(r"\1", output)
     try:
         return parser(output, None)
     except Exception:
@@ -110,7 +118,7 @@ _NO_TESTS_RE = re.compile(r"^Ran 0 tests in |tests finished: 0 passed", re.M)
 def _cannot_run(res: TestResult, statuses: dict[str, str]) -> str:
     """Why a test file is of no use as a check, from its run on the unpatched code; empty when it is fine.
 
-    No readable result and exit 0 is fine: sympy prints the result of a file's last test in a way the parser misses.
+    No readable result and exit 0 is fine: the exit status then judges the file.
     """
     if res.exec.timed_out:
         return "did not finish on the unpatched code"

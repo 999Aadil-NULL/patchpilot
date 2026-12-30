@@ -290,3 +290,8 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - D1b (human decision, 2026-12-30): a prompt budget test on 50 fresh issues of `data/dev_extra.json`; the other 44 stay unused.
   Flag `HARNESS_FILL` (`0`, `v1`, `merge`; default `0`). Before the run, on the used-up `dev100` (tuning / check half), all lines
   visible: (a) 32 / 28, (b) 35 / 32, (c) 43 / 39. These are not evidence.
+- Bug fix for all modes, no flag (human request, 2026-12-30): our checks now read the last test of a sympy file too
+  (`_parse_statuses`). Before, a patch that broke only that test was not caught, and a file with one test gave no result.
+- Official grading uses the same swebench parser and still has the gap; `agent/oracle.py` is unchanged, so that our grades
+  stay the official ones. No B1 or B2 result would change: the 14 saved official logs of sympy patches get the same grade,
+  and the 9 sympy attempts whose tests ran, run again, get no additional new failure from a last test.

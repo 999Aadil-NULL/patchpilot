@@ -1,0 +1,11 @@
+sympy/ntheory/tests/test_residue.py[1] 
+test_residue E                                                            [FAIL]
+
+_______________ sympy/ntheory/tests/test_residue.py:test_residue _______________
+Traceback (most recent call last):
+  File "/testbed/sympy/ntheory/tests/test_residue.py", line 166, in test_residue
+    assert nthroot_mod(29, 31, 74) == [45]
+  File "/testbed/sympy/ntheory/residue_ntheory.py", line 777, in nthroot_mod
+    raise NotImplementedError("Not implemented for composite p")
+NotImplementedError: Not implemented for composite p
+
