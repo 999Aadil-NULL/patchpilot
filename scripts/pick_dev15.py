@@ -1,15 +1,17 @@
-"""D2: pick the 15 development issues used to compare v1 and flip scripts → data/dev15.json
+"""D2 and D2b: pick 15 development issues to compare v1 and flip scripts → data/dev15.json, data/dev15b.json
 
-uv run python -m scripts.pick_dev15
+uv run python -m scripts.pick_dev15 [--second]
 
-Seeded draw (seed 2027) from data/dev100.json. Each issue must pass the oracle gold check: resolved with the gold
-patch, not resolved with an empty one. A failing issue is replaced by the next draw. Resumable: finished checks are
-kept in data/dev15.partial.json (not committed). Offline script: the gold patch is read only for the gold check.
+Seeded draw (seed 2027) from data/dev100.json; --second takes the next 15 that were not used before. Each issue must pass
+the oracle gold check: resolved with the gold patch, not resolved with an empty one. A failing issue is replaced by the
+next draw. Resumable: finished checks are kept in data/<name>.partial.json (not committed). Offline script: the gold
+patch is read only for the gold check.
 """
 from __future__ import annotations
 
 import json
 import random
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import docker
@@ -20,16 +22,22 @@ from scripts.build_eval import gold_check
 
 SEED = 2027
 N = 15
-SPARE = 6          # replacements available; with 100 ids the first 15 of a draw of 21 equal a draw of 15
-OUT = DATA_DIR / "dev15.json"
-PARTIAL = DATA_DIR / "dev15.partial.json"
+# used before D2b, apart from data/dev15.json: the D2 pilot, and the S1b prompts
+USED = {"django__django-13265", "django__django-12286", "django__django-15213", "django__django-13028",
+        "sympy__sympy-21379", "django__django-16400", "django__django-15738", "django__django-13590",
+        "sympy__sympy-18532"}
 
 
-def order() -> list[str]:
+def order(second: bool = False) -> list[str]:
+    """All of dev100 in drawn order. Its first 15 are the ones random.sample(ids, 15) gave for D2."""
     ids = sorted(json.loads((DATA_DIR / "dev100.json").read_text(encoding="utf-8"))["ids"])
-    drawn = random.Random(SEED).sample(ids, N + SPARE)
-    assert drawn[:N] == random.Random(SEED).sample(ids, N)
-    return drawn
+    rng = random.Random(SEED)
+    drawn = list(dict.fromkeys(ids[rng.randrange(len(ids))] for _ in range(5000)))
+    assert drawn[:N] == random.Random(SEED).sample(ids, N) and len(drawn) == len(ids)
+    if not second:
+        return drawn
+    first = set(json.loads((DATA_DIR / "dev15.json").read_text(encoding="utf-8"))["ids"])
+    return [i for i in drawn if i not in first | USED]
 
 
 def pull(iid: str) -> None:
@@ -38,11 +46,14 @@ def pull(iid: str) -> None:
 
 
 def main() -> int:
-    if OUT.exists():
-        print(f"{OUT.relative_to(ROOT)} exists; it is fixed")
+    second = "--second" in sys.argv[1:]
+    out = DATA_DIR / ("dev15b.json" if second else "dev15.json")
+    partial = out.with_suffix(".partial.json")
+    if out.exists():
+        print(f"{out.relative_to(ROOT)} exists; it is fixed")
         return 1
-    draws = order()
-    checks: dict[str, dict] = json.loads(PARTIAL.read_text()) if PARTIAL.exists() else {}
+    draws = order(second)
+    checks: dict[str, dict] = json.loads(partial.read_text()) if partial.exists() else {}
     with ThreadPoolExecutor(2) as pool:                      # downloads overlap with the checks
         pulls = {i: pool.submit(pull, i) for i in draws[:N]}
         picked: list[str] = []
@@ -52,7 +63,7 @@ def main() -> int:
             if iid not in checks:
                 pulls[iid].result() if iid in pulls else pull(iid)
                 checks[iid] = gold_check(iid)
-                PARTIAL.write_text(json.dumps(checks, indent=1))
+                partial.write_text(json.dumps(checks, indent=1))
             c = checks[iid]
             print(f"{iid}: passed={c['passed']} f2p={c['gold_f2p']} p2p={c['gold_p2p']} {c['seconds']}s {c['note'][-200:]}",
                   flush=True)
@@ -62,10 +73,10 @@ def main() -> int:
         print(f"only {len(picked)} issues passed")
         return 1
     rejected = [{"instance_id": i, **checks[i]} for i in draws[:draws.index(picked[-1]) + 1] if not checks[i]["passed"]]
-    OUT.write_text(json.dumps({"seed": SEED, "from": "data/dev100.json", "ids": picked,
+    out.write_text(json.dumps({"seed": SEED, "from": "data/dev100.json", "ids": picked,
                                "gold_checks": {i: checks[i] for i in picked}, "rejected_draws": rejected}, indent=1) + "\n",
                    encoding="utf-8")
-    print(f"{len(picked)} ids -> {OUT.relative_to(ROOT)}, {len(rejected)} rejected")
+    print(f"{len(picked)} ids -> {out.relative_to(ROOT)}, {len(rejected)} rejected")
     return 0
 
 

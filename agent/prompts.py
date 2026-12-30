@@ -126,68 +126,65 @@ FLIP_SYSTEM = (
     "avoid walrus, match, f-string '=' specifiers and other new syntax. Use only the repository's own API and the "
     "standard library. No pytest, no network, no files outside /tmp."
 )
-_FLIP_FORMAT = '''Show the bug from the issue as it is TODAY. Do not write a test and do not fix anything. You cannot run code or call \
-tools. Your whole answer is five labelled parts:
+_FLIP_FORMAT = '''## Your task
+Write a short program that shows the bug from the issue as it is TODAY. Do not write a test, do not fix anything and do \
+not guess the result: we run the program and show you what happens.
 
-SETUP: a python block with imports, settings, class definitions: everything needed before the bug.
-BODY: a python block that shows the bug. It must call the repository's code that behaves wrongly and end by storing \
-what happened in a variable named `got`. Keep `got` simple: a string, number, bool, None, or a list, tuple or dict of \
-these. Store only the part that shows the bug, not a long text such as a whole query or message. If the bug is an exception, or a missing one, catch it and store \
-its type name. If the bug depends on one simple input value, write it as `INPUT = <value>  # INPUT`.
-BUGGY: the Python literal that `got` equals today, with the bug.
-EXPECTED: the Python literal that `got` must equal once the bug is fixed. It must differ from BUGGY.
-QUOTE: one sentence or line that supports EXPECTED, copied exactly from the "## Issue" text, not from the plan.
-
-Do not put any assert in the code. It must run to the end without an error today.
-
-Example, for a made-up library with an issue that says "slugify should drop trailing dashes, but 'a b ' gives 'a-b-'":
-
-SETUP:
+- Call the repository's code that behaves wrongly, the way the issue does. Start from the code in the issue if it has any.
+- End by storing what happened in a variable named `got`. Keep `got` simple: a string, number, bool, None, or a list, \
+tuple or dict of these. Convert other objects, for example with str(). Store only the part that shows the bug, not a \
+long text.
+- If the bug is an exception, do not catch it.
+- If the bug depends on one simple input value, write it as `INPUT = <value>  # INPUT`.
+- No assert and no `if __name__ == "__main__":`. Import everything you use.
+{starter}
+Return ONLY the program in a single ```python fenced block. You cannot run code or call tools.'''
+_FLIP_STARTER = '''
+This code runs before your program, in the same file. Do not repeat it. Settings can still be changed with \
+`settings.NAME = value`. The app `demo` has no models yet, so import nothing from it: write the model classes you need \
+in your program. They then belong to `demo`. Call `create_tables()` after them if the bug needs a database.
 ```python
-from textkit import slugify
-```
-BODY:
-```python
-INPUT = 'a b '  # INPUT
-got = slugify(INPUT)
-```
-BUGGY: 'a-b-'
-EXPECTED: 'a-b'
-QUOTE: slugify should drop trailing dashes
-
-Example of a BODY for a wrong exception:
-```python
-try:
-    slugify(None)
-    got = 'no error'
-except Exception as e:
-    got = type(e).__name__
+{code}
 ```
 '''
 
 
-_FLIP_DJANGO = '''
-This is Django. Start SETUP with this block. Add other settings only if the bug needs them, and never add an app that \
-does not exist to INSTALLED_APPS:
-```python
-from django.conf import settings
-settings.configure(
-    INSTALLED_APPS=['django.contrib.contenttypes', 'django.contrib.auth'],
-    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},
+def flip_user(issue: Issue, plan, context: str, starter: str = "", issue_code: str = "", test: str = "",
+              feedback: str = "") -> str:
+    """WRITE: ask for BODY. `starter` is our own setup code, `feedback` what happened to the previous program."""
+    code = f"## Code in the issue\n```\n{issue_code}\n```\n\n" if issue_code else ""
+    example = (f"## An existing test that uses related code (it runs inside the test suite; its helpers and models are "
+               f"not available to you)\n```python\n{test}\n```\n\n") if test else ""
+    task = _FLIP_FORMAT.replace("{starter}", _FLIP_STARTER.replace("{code}", starter) if starter else "")
+    fb = f"\n\n## Your previous program did not work\n{feedback}\n\nWrite a corrected program." if feedback else ""
+    return f"{_issue_block(issue)}\n\n{plan_block(plan)}{context}{code}{example}{task}{fb}"
+
+
+JUDGE_SYSTEM = (
+    "You read a GitHub issue and the result of a small program that should show its bug on the current, unfixed code. "
+    "Be strict: many such programs contain a mistake of their own or never reach the bug."
 )
-import django
-django.setup()
-from django.db import connection, models
-```
-Import everything else from Django after it. Models that you define need `class Meta: app_label = 'demo'`; there is no module \
-named demo to import. If the bug needs a database, create the tables with `connection.schema_editor()`.
-'''
 
 
-def flip_user(issue: Issue, plan, context: str, feedback: str = "") -> str:
-    django = _FLIP_DJANGO if issue.repo == "django/django" else ""
-    fb = f"\n## Your previous answer was rejected\n{feedback}\n\nGive all five parts again, corrected.\n" if feedback else ""
-    return f"{_issue_block(issue)}\n\n{plan_block(plan)}{context}{_FLIP_FORMAT}{django}{fb}"
+def judge_user(issue: Issue, body: str, happened: str, crashed: bool, feedback: str = "") -> str:
+    """JUDGE: is what happened the bug, what should it be, and which sentence says so?"""
+    result = ("It stopped with this exception:\n" if crashed else "At the end, `got` was:\n") + f"```\n{happened}\n```\n"
+    expected = ("'no error' if this program must run without an exception once the issue is fixed, or else the name of the "
+                "exception it must raise instead, in quotes" if crashed else
+                "the Python literal that `got` must equal once the issue is fixed, with quotes around text")
+    fb = f"\nYour previous answer could not be used: {feedback}\n" if feedback else ""
+    return (
+        f"{_issue_block(issue)}\n\n## Program\n```python\n{body}\n```\n\n## What happened on the current code\n{result}\n"
+        "This is the code before any fix, so a wrong result is what we are looking for. Is this the wrong behaviour that "
+        "the issue reports? Say no if the program has a mistake of its own, if it does "
+        "not reach the bug, or if the result is already right.\n"
+        f"{fb}\n"
+        "Think it through in a few sentences. Then finish with these lines:\n"
+        "BUG: yes or no\n"
+        "REASON: one sentence\n"
+        f"EXPECTED: {expected} (only if yes)\n"
+        "QUOTE: one sentence or line that supports EXPECTED, copied exactly from the \"## Issue\" text (only if yes)"
+    )
 
 
 BLIND_SYSTEM = (
@@ -196,11 +193,15 @@ BLIND_SYSTEM = (
 )
 
 
-def blind_user(issue: Issue, setup: str, body: str) -> str:
-    """The second reading. It must not contain BUGGY, EXPECTED or QUOTE."""
+def blind_user(issue: Issue, setup: str, body: str, catches: bool = False) -> str:
+    """The second reading. It must not contain BUGGY, EXPECTED or QUOTE, nor what the program did. `catches`: code
+    wrapped the program so that `got` is an exception name or 'no error', whatever the program sets itself."""
+    note = ("The last lines overwrite `got`: it is the name of the exception that the program raises, or 'no error' if it "
+            "raises none.\n" if catches else "")
     return (
         f"{_issue_block(issue)}\n\n## Program\n```python\n{setup}\n\n{body}\n```\n\n"
         "Today this program shows the bug. After a correct fix, what will the variable `got` equal at the end?\n"
+        f"{note}"
         "Think it through in a few sentences. Then finish with one line in this form, where the value is a Python "
         "literal:\nANSWER: <value of got after the fix>"
     )

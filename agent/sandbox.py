@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 import docker
 from docker.errors import ImageNotFound, NotFound
 
+from agent import config
 from agent.config import CACHE_DIR
 from agent.dataset import get_image, get_issue, get_test_cmd
 from agent.schemas import ExecResult, TestResult
@@ -78,6 +79,8 @@ class Sandbox:
         self.name = _container_name(run_id, instance_id) + name_suffix
         self.client = docker.from_env(timeout=600)
         self.container = None
+        # flip compares values between runs: the order of a set of strings must not change with the hash seed
+        self.fixed_hash = config.HARNESS_REPRO == "flip"
 
     # ------------------------------------------------------------ lifecycle
     def start(self) -> None:
@@ -236,7 +239,7 @@ class Sandbox:
     # ------------------------------------------------------------ tests
     def run_repro(self, script: str, timeout: int = 180) -> TestResult:
         self.write_file(REPRO_FILE, script)
-        r = self.exec(f"python {REPRO_FILE}", timeout=timeout)
+        r = self.exec(("PYTHONHASHSEED=0 " if self.fixed_hash else "") + f"python {REPRO_FILE}", timeout=timeout)
         passed = r.exit_code == 0 and not r.timed_out
         return TestResult(passed=passed, exec=r, failure_summary="" if passed else failure_summary(r.stdout, r.stderr))
 

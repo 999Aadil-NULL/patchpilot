@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from agent import config, edit_tool, flip, llm, prompts
+from agent import config, edit_tool, flip, llm, lookup, prompts
 from agent.config import CACHE_DIR
 from agent.dataset import get_issue
 from agent.guards import describe_errors, syntax_check
@@ -28,11 +28,13 @@ from agent.patcher import apply_edits, parse_edits
 from agent.sandbox import REPRO_FILE, Sandbox, failure_summary
 from agent.schemas import Attempt, ContextBundle, ExecResult, Plan, ReproCase, RunState, TestResult
 from agent.select import select
+from agent.starter import starter_for
 
 INVALID_REPRO_EXC = {"ImportError", "ModuleNotFoundError", "SyntaxError", "IndentationError", "NameError",
                      "TabError", "ImproperlyConfigured"}
 _EXC_LINE_RE = re.compile(r"^([A-Za-z_][\w.]*)(?::|$)")
 REPRO_REWRITES = 2
+FLIP_REWRITES = 3                    # HARNESS_REPRO=flip, for all reasons together
 MAX_REGRESSION_FILES = 3
 FULL_FILE_MAX_LINES = 500
 CONTEXT_MAX_CHARS = 60_000
@@ -388,49 +390,101 @@ class Orchestrator:
         self._save()
 
     def _reproduce_flip(self, plan: Plan) -> None:
-        """Up to 1 + REPRO_REWRITES tries; see agent/flip.py for the checks. The best grade counts.
+        """WRITE, RUN, JUDGE and check, up to 1 + FLIP_REWRITES times; see agent/flip.py. The best grade counts.
 
         A bad QUOTE (check 5) is worth another try, since code verifies it. A second reading that disagrees (check 6) is
         not: trying until it agrees would make it worthless."""
-        assert self.sb is not None
-        feedback = ""
+        assert self.sb is not None and self.state.context is not None
+        starter = starter_for(self.issue.repo)
+        code = lookup.issue_code(self.issue.problem_statement)
+        test = lookup.existing_test(self.repo_dir, self.state.context.chunks)
+        self.ev("info", message="flip_material", issue_code=len(code), existing_test=test.split("\n", 1)[0])
+        tries = self.state.repro_tries
         best, best_calls = ReproCase(), []
-        for i in range(1, REPRO_REWRITES + 2):
-            text = llm.complete("coder", [
-                {"role": "system", "content": prompts.FLIP_SYSTEM},
-                {"role": "user", "content": prompts.flip_user(self.issue, plan, self.context_text, feedback)},
-            ], temperature=0.2 if i == 1 else 0.4)
-            case = flip.parse_reply(text)
-            case.try_n = i
-            case, calls = flip.check(case, self.sb, self.issue.problem_statement, self._second_reading)
-            self.state.repro_tries.append(case)
-            save_step(self.run_id, "reproducing", "flip", {"reply": text}, case, try_n=i)
+        body, failing, judge_note = "", "", ""
+        obs: flip.Observation | None = None
+        for i in range(1, FLIP_REWRITES + 2):
+            rejudge = bool(judge_note)
+            if not rejudge:
+                reply = llm.complete("coder", [
+                    {"role": "system", "content": prompts.FLIP_SYSTEM},
+                    {"role": "user", "content": prompts.flip_user(
+                        self.issue, plan, self.context_text, starter, code, test,
+                        flip.feedback(tries, failing) if tries else "")},
+                ], temperature=0.2 if i == 1 else 0.4)
+                body = flip.parse_body(reply)
+                obs = flip.observe(self.sb, starter, body) if body else None
+                body = obs.body if obs else body
+            case = ReproCase(try_n=i, setup=starter, body=body, rejudged=rejudge)
+            calls: list[TracedCall] = []
+            failing = ""
+            if obs is None:
+                flip.fail(case, 0, "no program in the reply")
+            else:
+                case.observed, case.crashed = obs.text, obs.crashed
+                calls = self._judge_and_check(case, obs, judge_note)
+                if case.grade == "NONE" and obs.crashed and case.failed in ([2], [7]):
+                    script = f"{starter}\n{body}" if starter else body
+                    failing = lookup.failing_line(obs.stderr, script)[1]
+                    case.crash_help = lookup.crash_help(self.repo_dir, script, obs.stderr,
+                                                        self.state.context.candidate_files)
+            tries.append(case)
+            save_step(self.run_id, "reproducing", "flip", {"body": body, "rejudged": rejudge}, case, try_n=i)
             self.ev("info", try_n=i, grade=case.grade, failed_checks=case.failed, reason=case.reason[:1500],
-                    buggy=case.buggy[:300], expected=case.expected[:300], blind_answer=case.blind_answer[:300],
-                    script=case.script[:4000], n_functions=len(case.ran))
+                    observed=case.observed[-500:], buggy=case.buggy[:300], expected=case.expected[:300],
+                    blind_answer=case.blind_answer[:300], script=(case.script or body)[:4000], n_functions=len(case.ran))
             self._save()
             if i == 1 or flip.GRADES.index(case.grade) < flip.GRADES.index(best.grade):
                 best, best_calls = case, calls
             if case.grade == "STRONG" or case.failed == [6]:
                 break
-            feedback = flip.feedback(case)
-        case, calls = best, best_calls
-        self.state.repro_grade = case.grade
-        if case.grade == "STRONG":
-            self.state.repro_script, self.state.repro_base = case.script, case.base
-            self._check_retrieval(calls)
-        elif case.grade == "WEAK":
-            self._hint = case
-        self.ev("result", valid=case.grade == "STRONG", grade=case.grade, failed_checks=case.failed,
-                fallback=case.grade != "STRONG", script=case.script,
-                message="" if case.grade == "STRONG" else "no STRONG script: the best possible label is low_confidence")
+            judge_note = case.reason if flip.only_judge_failed(case) else ""
+        self.state.repro_grade = best.grade
+        if best.grade == "STRONG":
+            self.state.repro_script, self.state.repro_base = best.script, best.base
+            self._check_retrieval(best_calls)
+        elif best.grade == "WEAK":
+            self._hint = best
+        self.ev("result", valid=best.grade == "STRONG", grade=best.grade, failed_checks=best.failed,
+                fallback=best.grade != "STRONG", script=best.script,
+                message="" if best.grade == "STRONG" else "no STRONG script: the best possible label is low_confidence")
         self._save()
+
+    def _judge_and_check(self, case: ReproCase, obs: flip.Observation, note: str) -> list[TracedCall]:
+        """Fill in `case` from JUDGE's answer and the checks. Returns the repo functions that BODY called."""
+        if obs.own_mistake:
+            flip.fail(case, 2, obs.own_mistake)
+            return []
+        said = flip.parse_judgement(llm.complete("coder", [
+            {"role": "system", "content": prompts.JUDGE_SYSTEM},
+            {"role": "user", "content": prompts.judge_user(self.issue, case.body, obs.text, obs.crashed, note)},
+        ], temperature=0.2, max_tokens=2048))
+        case.judgement, case.expected, case.quote = said.reason, said.expected, said.quote
+        if said.bug is False:
+            flip.fail(case, 7, f"this is not the bug from the issue: {said.reason}")
+            return []
+        if said.bug is None or not said.expected or not said.quote:
+            flip.fail(case, 0, "the answer must have the lines BUG, REASON, EXPECTED and QUOTE")
+            return []
+        case.buggy = obs.value
+        if obs.crashed:
+            if not flip.crash_in_issue(obs, self.issue.problem_statement):
+                flip.fail(case, 7, f"the issue does not mention {obs.value}, so this exception is not the bug from the "
+                                   "issue but a mistake of the program")
+                return []
+            if not flip.names_an_outcome(said.expected):
+                flip.fail(case, 1, f"the program stops with {obs.value} today, so EXPECTED must be {flip.NO_ERROR!r} or "
+                                   "the name of another exception, in quotes")
+                return []
+            case.body = flip.catching(case.body)
+        case, calls = flip.check(case, self.sb, self.issue.problem_statement, self._second_reading)
+        return calls
 
     def _second_reading(self, setup: str, body: str) -> str:
         """Check 6: what should `got` be after a fix? This call sees neither BUGGY, EXPECTED nor QUOTE."""
         return flip.parse_answer(llm.complete("coder", [
             {"role": "system", "content": prompts.BLIND_SYSTEM},
-            {"role": "user", "content": prompts.blind_user(self.issue, setup, body)},
+            {"role": "user", "content": prompts.blind_user(self.issue, setup, body, body.endswith(repr(flip.NO_ERROR)))},
         ], temperature=0.2, max_tokens=2048))
 
     def _check_retrieval(self, calls: list[TracedCall]) -> None:

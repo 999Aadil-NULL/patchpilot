@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # D2: run PLAN, LOCALIZE and REPRODUCE with ornith9b (thinking off), once with v1 scripts and once with flip.
 #
-#   scripts/run_repro_test.sh data/dev15.json p4-d2          # results/p4-d2-v1/ and results/p4-d2-flip/
+#   scripts/run_repro_test.sh data/dev15b.json p4-d2b        # results/p4-d2b-v1/ and results/p4-d2b-flip/
+#   scripts/run_repro_test.sh data/dev15.json d2b-dev flip   # one mode only
 #
 # Resumable: issues already in results/<tag>/batch_results.json are skipped. An issue that failed because of the model
 # server or Docker is not recorded and is tried again in the second pass. v1 runs first; flip then takes the same PLAN
 # and LOCALIZE replies from the cache, so both write their scripts from the same context. No patches and no grading.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-[ $# -eq 2 ] || { echo "usage: $0 <ids file> <tag prefix>" >&2; exit 2; }
+[ $# -eq 2 ] || [ $# -eq 3 ] || { echo "usage: $0 <ids file> <tag prefix> [v1|flip]" >&2; exit 2; }
 IDS_FILE=$1
 PREFIX=$2
 case "$IDS_FILE" in *eval20*) echo "eval20 is for final comparisons only" >&2; exit 2 ;; esac
@@ -41,7 +42,7 @@ done
 curl -sf -m 5 http://127.0.0.1:8080/v1/models | grep -q '"ornith9b"' || { log "STOP: ornith9b is not answering"; exit 1; }
 
 rc=0
-for mode in v1 flip; do
+for mode in ${3:-v1 flip}; do
   log "$mode: start"
   for pass in 1 2; do
     HARNESS_REPRO=$mode uv run python -u -m scripts.run_batch --ids-file "$IDS_FILE" --tag "$PREFIX-$mode" \

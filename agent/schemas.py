@@ -76,11 +76,12 @@ class Attempt(BaseModel):
 
 
 class ReproCase(BaseModel):
-    """D2: one try at a flipped reproduction. The model gives the parts, code builds and checks the scripts."""
+    """One try at a flipped reproduction: the model writes BODY and judges the result, code builds and checks the
+    scripts. Runs from before D2b have a `setup` and a `buggy` written by the model."""
     try_n: int = 0
     setup: str = ""
     body: str = ""
-    buggy: str = ""               # literal, as the model wrote it
+    buggy: str = ""               # literal: the observed value
     expected: str = ""
     quote: str = ""
     blind_answer: str = ""        # second opinion on EXPECTED from a call that did not see it
@@ -90,6 +91,12 @@ class ReproCase(BaseModel):
     grade: str = ""               # STRONG | WEAK | NONE
     failed: list[int] = []        # numbers of the failed checks, see agent/flip.py
     reason: str = ""
+    # D2b
+    observed: str = ""            # what BODY did on the unpatched code: repr(got), or the end of the traceback
+    crashed: bool = False         # BODY stopped with an exception
+    judgement: str = ""           # JUDGE's reason
+    crash_help: str = ""          # what code looked up about the failing line
+    rejudged: bool = False        # same BODY as the try before, only JUDGE was asked again
 
 
 class OracleResult(BaseModel):

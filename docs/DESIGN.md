@@ -298,6 +298,7 @@ script is written. Checks, grades, labels, the retry rule for checks 5 and 6 and
 runs before BODY. It configures settings and an in-memory database, registers `demo` as a real app, makes `demo` the
 default app of models defined in the script, and offers `create_tables()`, which creates the tables of all models. It
 must work on every Django version in the images and holds only general knowledge of Django. Other repos get no starter.
+A second `settings.configure()` in BODY only changes settings, apart from the apps and the database.
 Calls made inside `create_tables()` are setup and do not count for check 4.
 
 **B. Observe first.**
@@ -306,17 +307,24 @@ Calls made inside `create_tables()` are setup and do not count for check 4.
 3. JUDGE, a separate call: it sees the issue, BODY and what happened, and answers whether this is the bug from the
    issue, what EXPECTED is, and which QUOTE supports it.
 4. BUGGY is the observed value. If the bug is an uncaught exception, code wraps BODY so that `got` becomes the name of
-   the exception type.
+   the exception type, or `'no error'` if BODY runs to its end. EXPECTED is then `'no error'`, or the name of the
+   exception that should be raised instead.
 
 Code sends these back to WRITE without asking JUDGE: `got` is missing or no plain literal, or BODY fails with a
-`SyntaxError` or `NameError` of its own.
+`SyntaxError` or `NameError` of its own. If `got` is no plain literal or contains a memory address,
+code first adds lines that turn it into text: like `str(got)`, but without addresses and with sets and dicts in sorted
+order, so that the text is the same in every run. Scripts of `flip` run with a fixed hash seed for the same reason.
+
+An exception counts as the bug only if the issue names its type or quotes its message. Code checks this (part of check
+7), because the second reading cannot: `'no error'` is a plausible answer for every crash.
 
 **C. More to work from.** WRITE also sees the code blocks of the issue and one short existing test that uses a function
 or class retrieval picked. The test is found by code, in the repo at the base commit. No fitting test: leave it out.
 
 **D. Help after a crash.** WRITE gets the traceback and the failing line. Code also looks up the repo function or class
 called on that line and adds its signature, the first lines of its docstring and one real use from the repo, up to 400
-tokens. If it is not found, or not clearly one definition, leave it out. No extra model call. At most 3 rewrites per
+tokens. If a name could not be imported or is not defined, code adds the line with which the repo imports it instead. If
+it is not found, or not clearly one definition, leave it out. No extra model call. At most 3 rewrites per
 issue, for all reasons together. If only the answer of JUDGE is unusable (a part is missing, EXPECTED is no literal, or
 only check 5 fails), JUDGE is asked again about the same BODY, and this counts as a rewrite.
 

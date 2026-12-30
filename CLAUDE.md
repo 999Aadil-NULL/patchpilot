@@ -120,7 +120,7 @@ and the thinking mode in `run_config`.
 | S3 same-prompt patch test (GATE) | skipped | | moe35b failed its final check (`results/s1/moe35b-check.json`), so there is nothing to compare |
 | D1 retrieval v2 | todo | | |
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
-| D2b flipped reproduction, last version (GATE) | spec done | `git log --grep "^D2b:"` | Same flag `HARNESS_REPRO=flip`; replaces how D2 wrote scripts |
+| D2b flipped reproduction, last version (GATE) | code frozen, test next | `git log --grep "^D2b:"` | Same flag `HARNESS_REPRO=flip`; replaces how D2 wrote scripts. 3 practice rounds on read issues, not evidence: see `results/d2b/practice.md` |
 | D3 trace walk | todo | | |
 | D4 patch in steps | todo | | |
 | D5 before/after check | todo | | |
@@ -233,3 +233,9 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   any D2b test. The rule, the 15 new issues and the rest were left as they were.
 - D2b test issues: the next in the seed 2027 order of `dev100`, without issues used before. That skips sympy-21379 (D2
   pilot) and django-16400 (S1b prompt).
+- D2b choices that the spec left open, made in 3 practice rounds on read issues, before the 15 issues ran. An exception
+  counts as the bug only if the issue names its type or quotes its message, because the second reading would accept
+  `'no error'` for any crash. A `got` that is no plain value becomes text without memory addresses and with sets and dicts
+  sorted, and `flip` scripts run with a fixed hash seed. The crash lookup also gives the import line of a missing name.
+- D2b known limit: bugs about dict order are hidden, by the sorting and because equal dicts compare equal in any order.
+  Only a program that stores the order itself (`list(d)`, `str(d)`) can show one.

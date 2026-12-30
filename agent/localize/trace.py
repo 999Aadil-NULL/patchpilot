@@ -14,6 +14,9 @@ from agent.schemas import CodeChunk, ContextBundle, ExecResult
 RUNNER_PATH = "/tmp/pp_trace.py"
 OUTPUT_PATH = "/tmp/pp_trace.json"
 PARTS_PATH = "/tmp/pp_parts.json"
+# [file, function]: what these call is setup, not the demonstration of a bug
+SETUP_CALLS = [["/testbed/repro_issue.py", "create_tables"], ["/testbed/repro_issue.py", "_configure_again"],
+               ["/testbed/django/__init__.py", "setup"], ["/testbed/django/conf/__init__.py", "configure"]]
 TRACE_TIMEOUT_S = 180
 TOP_FUNCTIONS = 5
 
@@ -51,10 +54,11 @@ finally:
 
 
 # D2: SETUP runs untraced, then BODY traced, in one namespace and with the script's own line numbers. Calls made while
-# a module is being imported are not counted: a `<module>` frame of any other file is then on the stack.
+# a module is being imported are not counted: a `<module>` frame of any other file is then on the stack. Neither are
+# calls made inside the setup functions in SETUP_CALLS.
 BODY_RUNNER = '''\
 import __future__
-import json, os, sys, threading
+import json, os, sys, threading, types
 
 ROOT = "/testbed/"
 SCRIPT = ROOT + "repro_issue.py"
@@ -64,18 +68,24 @@ state = threading.local()
 
 def leave(frame, event, arg):
     if event == "return":
-        state.imports -= 1
+        state.skip -= 1
     return leave
+
+
+def is_setup(code):
+    if code.co_name == "<module>":
+        return code.co_filename != SCRIPT
+    return [os.path.abspath(code.co_filename), code.co_name] in parts["setup_calls"]
 
 
 def tracer(frame, event, arg):
     if event != "call":
         return None
     code = frame.f_code
-    if code.co_name == "<module>" and code.co_filename != SCRIPT:
-        state.imports = getattr(state, "imports", 0) + 1
+    if is_setup(code):
+        state.skip = getattr(state, "skip", 0) + 1
         return leave
-    if getattr(state, "imports", 0) or code.co_name.startswith("<") or code.co_filename.startswith("<"):
+    if getattr(state, "skip", 0) or code.co_name.startswith("<") or code.co_filename.startswith("<"):
         return None
     path = os.path.abspath(code.co_filename)
     if path.startswith(ROOT) and path != SCRIPT:
@@ -88,7 +98,10 @@ with open("%s") as f:
     parts = json.load(f)
 sys.path[0] = ROOT.rstrip("/")
 sys.argv = ["repro_issue.py"]
-space = {"__name__": "__main__", "__file__": SCRIPT}
+runner, main = sys.modules["__main__"], types.ModuleType("__main__")
+sys.modules["__main__"] = main   # as in a normal run, where the script is the main module
+space = main.__dict__
+space["__file__"] = SCRIPT
 error = ""
 try:
     setup = compile(parts["setup"], SCRIPT, "exec", 0, True)
@@ -135,7 +148,8 @@ def trace_body(sandbox: Tracer, setup: str, body: str, body_line: int) -> tuple[
     """Non-test repo functions called while BODY ran, and the error that stopped it, if any.
 
     `body_line` is the number of script lines before BODY."""
-    sandbox.write_file(PARTS_PATH, json.dumps({"setup": setup, "body": body, "body_line": body_line}))
+    sandbox.write_file(PARTS_PATH, json.dumps({"setup": setup, "body": body, "body_line": body_line,
+                                               "setup_calls": SETUP_CALLS}))
     sandbox.write_file(RUNNER_PATH, BODY_RUNNER)
     sandbox.exec(f"rm -f {OUTPUT_PATH}; python {RUNNER_PATH}", timeout=TRACE_TIMEOUT_S)
     out = json.loads(sandbox.read_file(OUTPUT_PATH))

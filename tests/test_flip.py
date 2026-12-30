@@ -13,20 +13,13 @@ from agent.schemas import TestResult as Result
 LIB = "import helper\n\n\ndef slugify(s):\n    return s.replace(' ', '-')\n\n\ndef quiet(s):\n    return s\n"
 FIXED = LIB.replace("s.replace", "s.strip().replace")
 ISSUE = "slugify should drop\n  trailing dashes, but 'a b ' gives 'a-b-'."
-REPLY = """Here it is.
-
-**SETUP:**
-```python
-from pkg import slugify
-```
-## BODY
-```python
-# BODY: not a label, this is code
-INPUT = 'a b '  # INPUT
-got = slugify(INPUT)
-```
-BUGGY: `'a-b-'`
-EXPECTED: 'a-b'
+CRASH_ISSUE = ISSUE + " And slugify(None) stops with an AttributeError."
+BODY = "from pkg import slugify\nINPUT = 'a b '  # INPUT: should be 'a-b'\ngot = slugify(INPUT)"
+WRITE = f"Here it is.\n```python\n{BODY}\n```\n"
+JUDGE = """The dash stays.
+**BUG:** yes
+REASON: the trailing dash is kept
+EXPECTED: `'a-b'`
 QUOTE: "slugify should drop trailing dashes"
 """
 
@@ -70,28 +63,59 @@ def sb(tmp_path):
 
 
 def run_check(sb, answer="'a-b'", **changes):
-    case = flip.parse_reply(REPLY).model_copy(update=changes)
+    case = ReproCase(body=BODY, buggy="'a-b-'", expected="'a-b'", quote="slugify should drop trailing dashes")
+    case = case.model_copy(update=changes)
     return flip.check(case, sb, ISSUE, lambda setup, body: answer)
 
 
 # ------------------------------------------------------------------ parsing
-def test_parse_reply():
-    c = flip.parse_reply(REPLY)
-    assert c.setup == "from pkg import slugify"
-    assert c.body.splitlines()[0] == "# BODY: not a label, this is code" and c.body.endswith("got = slugify(INPUT)")
-    assert (c.buggy, c.expected) == ("'a-b-'", "'a-b'")
-    assert flip.quote_in_issue(c.quote, ISSUE)
+def test_parse_body():
+    assert flip.parse_body(WRITE) == BODY
+    assert flip.parse_body("```python\nx = 1\n```\n```\ngot = 1\n```") == "got = 1"
+    assert flip.parse_body("got = 1") == "" and flip.parse_body("```python\nx = 1\n```") == "x = 1"
 
 
-def test_parse_reply_with_values_in_fences_and_missing_parts():
-    c = flip.parse_reply("BODY:\n```\ngot = 1\n```\nBUGGY:\n```python\n[1,\n 2]\n```\nEXPECTED = 3\n")
-    assert flip.literal(c.buggy) == [1, 2] and c.expected == "3" and c.quote == "" and c.setup == ""
+def test_parse_judgement():
+    j = flip.parse_judgement(JUDGE)
+    assert (j.bug, j.reason, j.expected) == (True, "the trailing dash is kept", "'a-b'")
+    assert flip.quote_in_issue(j.quote, ISSUE)
+    j = flip.parse_judgement("BUG: yes\nwait\n- BUG: No.\n- REASON: it is right already")
+    assert j.bug is False and j.expected == ""
+    assert flip.parse_judgement("I cannot tell").bug is None
+    assert flip.literal(flip.parse_judgement("BUG: yes\nEXPECTED:\n```python\n[1,\n 2]\n```\nQUOTE: q").expected) == [1, 2]
 
 
-def test_parse_reply_written_as_a_list():
-    c = flip.parse_reply("- SETUP:\n```python\nimport x\n```\n- BODY:\n```python\ngot = 1\n```\n- BUGGY: 1\n"
-                         "4. EXPECTED: -2\n- **QUOTE:** some words here\n")
-    assert (c.setup, c.body, c.buggy, c.expected, c.quote) == ("import x", "got = 1", "1", "-2", "some words here")
+def test_catching_keeps_multi_line_strings():
+    body = "x = \"\"\"a\n  b\nc\"\"\"\n\nif x:\n    raise KeyError(x)\ngot = 1"
+    space: dict = {}
+    exec(flip.catching(body), space)
+    assert space["got"] == "KeyError" and space["x"] == "a\n  b\nc"
+    exec(flip.catching("got = 5"), space)
+    assert space["got"] == flip.NO_ERROR
+
+
+# ------------------------------------------------------------------ observing
+@pytest.mark.parametrize("body, value, crashed, own", [
+    (BODY, "'a-b-'", False, ""),
+    ("print('noise')\ngot = [1, None]", "[1, None]", False, ""),
+    ("from pkg import slugify\nslugify(3)\ngot = 1", "'AttributeError'", True, ""),
+    ("got = object()", "'<object object>'", False, ""),
+    ("got = [object()] * 500", "", False, "not a plain value"),
+    ("from fractions import Fraction\ngot = [Fraction(1, 2)]", "'[Fraction(1, 2)]'", False, ""),
+    ("raise RuntimeError('no such table: demo_book')", "'RuntimeError'", True, "Call create_tables()"),
+    ("got = 'x' * 5000", "", False, "too long"),
+    ("x = 1", "'NameError'", True, "never sets"),
+    ("got = slugify('a')", "'NameError'", True, "NameError of its own"),
+    ("got = (", "'SyntaxError'", True, "SyntaxError of its own"),
+    ("import sys\nsys.exit(0)", "", True, "without setting"),
+    ("from demo.models import Author\ngot = 1", "'ModuleNotFoundError'", True, "app `demo` is empty"),
+    ("got = str(print('a  b'))", "", False, "prints its result"),
+    ("got = None\nprint(got)", "None", False, ""),
+])
+def test_observe(sb, body, value, crashed, own):
+    obs = flip.observe(sb, "", body)
+    assert (obs.value, obs.crashed) == (value, crashed)
+    assert own in obs.own_mistake and bool(own) == bool(obs.own_mistake)
 
 
 def test_parse_answer_takes_the_last_line():
@@ -108,6 +132,7 @@ def test_not_a_literal(text):
 def test_quote_needs_real_text():
     assert flip.quote_in_issue("> slugify should drop trailing dashes", ISSUE)
     assert not flip.quote_in_issue("slugify should keep trailing dashes", ISSUE)
+    assert flip.quote_in_issue('"it says \\"hello there\\" twice"', 'Now it says "hello there" twice.')
     assert not flip.quote_in_issue("a b", ISSUE) and not flip.quote_in_issue("", ISSUE)
 
 
@@ -126,15 +151,15 @@ def test_strong_and_the_script_passes_after_a_fix(sb):
 
 
 @pytest.mark.parametrize("changes, failed", [
-    ({"quote": ""}, 0),
     ({"expected": "ValueError"}, 1),
+    ({"body": "from pkg import slugify\ndef create_tables():\n    slugify('x')\ncreate_tables()\ngot = 'a-b-'"}, 4),
     ({"expected": "'a-b-'"}, 1),
     ({"buggy": "'something else'"}, 2),
     ({"body": "raise KeyError('x')"}, 2),
     ({"body": "import sys\ngot = 'a-b-'\nsys.exit(0)"}, 3),
     ({"body": "got = 'a-b-'"}, 4),
     ({"setup": "from pkg import slugify\nv = slugify('a b ')", "body": "got = v"}, 4),   # called in SETUP only
-    ({"setup": "", "body": "import pkg\ngot = 'a-b-'"}, 4),                              # called by an import only
+    ({"body": "import pkg\ngot = 'a-b-'"}, 4),                              # called by an import only
 ])
 def test_checks_0_to_4_give_none(sb, changes, failed):
     case, _ = run_check(sb, **changes)
@@ -142,23 +167,13 @@ def test_checks_0_to_4_give_none(sb, changes, failed):
     assert case.blind_answer == ""   # the second reading is not asked
 
 
-@pytest.mark.parametrize("body, hint", [
-    ("got = slugify(3)", "without an error"),
-    ("got = slugify('a b')", "already 'a-b', which is your EXPECTED"),
-    ("got = slugify('x y ')", "today `got` is 'x-y-', not your BUGGY value"),
-])
-def test_check_2_tells_the_model_what_happened(sb, body, hint):
-    case, _ = run_check(sb, body=body)
-    assert case.failed == [2] and hint in case.reason
-
-
 def test_import_inside_body_does_not_hide_the_real_call(sb):
-    case, calls = run_check(sb, setup="", body="from pkg import slugify\ngot = slugify('a b ')")
+    case, calls = run_check(sb, body="def f():\n    from pkg import slugify\n    return slugify('a b ')\ngot = f()")
     assert case.grade == "STRONG" and [c.function for c in calls] == ["slugify"]
 
 
 def test_future_import_and_line_numbers(sb):
-    case, _ = run_check(sb, setup="from __future__ import annotations\n\nfrom pkg import slugify\n")
+    case, _ = run_check(sb, setup="from __future__ import annotations\n\nimport helper\n")
     assert case.grade == "STRONG", case.reason
 
 
@@ -260,16 +275,18 @@ def replies(monkeypatch, *texts):
     return seen
 
 
-def test_reproduce_strong_after_one_rewrite(orch, monkeypatch):
-    seen = replies(monkeypatch, REPLY.replace("BUGGY: `'a-b-'`", "BUGGY: 'zzz'"), REPLY, "ANSWER: 'a-b'")
+def test_reproduce_strong_after_a_program_that_is_not_the_bug(orch, monkeypatch):
+    first = WRITE.replace("'a b '  #", "'a b'  #")
+    no = "BUG: no\nREASON: the input has no trailing space"
+    seen = replies(monkeypatch, first, no, WRITE, JUDGE, "ANSWER: 'a-b'")
     orch._reproduce_flip(PLAN)
     st = orch.state
-    assert st.repro_grade == "STRONG" and "== 'a-b'" in st.repro_script and [t.failed for t in st.repro_tries] == [[2], []]
-    assert "Your previous answer was rejected" in seen[1] and "'zzz'" in seen[1]
-    # the second reading sees neither value nor quote (the issue itself contains the quote)
-    program = seen[2].split("## Program")[1]
-    assert "a-b" not in program and "BUGGY" not in program and "EXPECTED" not in program and "not a label" not in program
-    # retrieval had picked nothing the script ran
+    assert st.repro_grade == "STRONG" and "== 'a-b'" in st.repro_script
+    assert [t.failed for t in st.repro_tries] == [[7], []] and st.repro_tries[1].buggy == "'a-b-'"
+    assert "'a-b'" in seen[1] and "`got` was: 'a-b'" in seen[2] and "no trailing space" in seen[2]
+    # the second reading sees neither value, nor the quote (the issue itself contains it), nor what happened
+    program = seen[4].split("## Program")[1]
+    assert "a-b" not in program and "EXPECTED" not in program and "INPUT = 'a b '" in program
     assert "pkg.py" in st.context.candidate_files and st.context.chunks[0].symbol == "slugify"
     assert any(e.get("message") == "retrieval_mismatch" for e in events.read_events("t"))
 
@@ -277,40 +294,125 @@ def test_reproduce_strong_after_one_rewrite(orch, monkeypatch):
 def test_no_mismatch_when_retrieval_had_the_function(orch, monkeypatch):
     orch.state.context.chunks = [CodeChunk(file_path="pkg.py", symbol="slugify", kind="function", start_line=4,
                                            end_line=5, code="x")]
-    replies(monkeypatch, REPLY, "ANSWER: 'a-b'")
+    replies(monkeypatch, WRITE, JUDGE, "ANSWER: 'a-b'")
     orch._reproduce_flip(PLAN)
     assert not any(e.get("message") == "retrieval_mismatch" for e in events.read_events("t"))
 
 
-def test_weak_is_a_hint_and_cannot_reject(orch, monkeypatch):
-    replies(monkeypatch, REPLY, "ANSWER: 'other'")
+def test_a_converted_got_becomes_part_of_the_script(orch, monkeypatch):
+    body = "from fractions import Fraction\nfrom pkg import slugify\ngot = [slugify('a b '), Fraction(1, 2)]"
+    judge = JUDGE.replace("'a-b'", "\"['a-b', Fraction(1, 2)]\"")
+    replies(monkeypatch, f"```python\n{body}\n```", judge, "ANSWER: \"['a-b', Fraction(1, 2)]\"")
     orch._reproduce_flip(PLAN)
+    assert orch.state.repro_grade == "STRONG" and "got = stable_text(got)\nassert got ==" in orch.state.repro_script
+
+
+def test_text_of_got_is_the_same_in_every_run(sb):
+    body = ("class Thing:\n    pass\nclass Named:\n    def __init__(self, n):\n        self.n = n\n"
+            "    def __repr__(self):\n        return 'N' + self.n\n"
+            "got = [Thing(), {Named(c) for c in 'dacbfe'}, {Named('z'): 1, Named('y'): {'b', 'a'}}, (1,), set(), "
+            "frozenset(['q'])]")
+    seen = {flip.observe(sb, "", body).value for _ in range(6)}     # a new process and a new hash seed each time
+    assert len(seen) == 1
+    text = flip.literal(seen.pop())
+    assert text == ("[<__main__.Thing object>, {Na, Nb, Nc, Nd, Ne, Nf}, {Ny: {'a', 'b'}, Nz: 1}, (1,), set(), "
+                    "frozenset({'q'})]")
+    # text that the program made itself, and a plain value, which stays as it is
+    assert flip.observe(sb, "", "got = str(object())").value == "'<object object>'"
+    assert flip.observe(sb, "", "got = {'b': 1, 'a': 2}").value == "{'b': 1, 'a': 2}"
+
+
+def test_an_exception_that_the_issue_does_not_mention_is_not_the_bug(orch, monkeypatch):
+    crash = "```python\nfrom pkg import slugify\ngot = slugify(None)\n```"
+    yes = "BUG: yes\nREASON: crash\nEXPECTED: 'no error'\nQUOTE: slugify should drop trailing dashes"
+    seen = replies(monkeypatch, crash, yes, WRITE, JUDGE, "ANSWER: 'a-b'")
+    orch._reproduce_flip(PLAN)
+    assert [t.failed for t in orch.state.repro_tries] == [[7], []] and "does not mention 'AttributeError'" in seen[2]
+    obs = flip.Observation("Traceback\nValueError: bad input given", True, "'ValueError'")
+    assert flip.crash_in_issue(obs, "It says bad input given.") and not flip.crash_in_issue(obs, "MyValueError")
+
+
+def test_a_bug_that_is_an_exception(orch, monkeypatch):
+    orch.issue.problem_statement = CRASH_ISSUE
+    crash = "```python\nfrom pkg import slugify\ngot = slugify(None)\n```"
+    yes = "BUG: yes\nREASON: crash\nEXPECTED: 'no error'\nQUOTE: slugify should drop trailing dashes"
+    seen = replies(monkeypatch, crash, yes, "ANSWER: 'no error'")
+    orch._reproduce_flip(PLAN)
+    st = orch.state
+    assert st.repro_grade == "STRONG" and st.repro_tries[0].buggy == "'AttributeError'"
+    assert "The last lines overwrite `got`" in seen[2]
+    assert "It stopped with this exception" in seen[1] and "got = type(e).__name__" in st.repro_script
+
+
+def test_a_program_without_got_is_run_too(orch, monkeypatch):
+    orch.issue.problem_statement = CRASH_ISSUE
+    yes = "BUG: yes\nREASON: crash\nEXPECTED: 'no error'\nQUOTE: slugify should drop trailing dashes"
+    seen = replies(monkeypatch, "```python\nfrom pkg import slugify\nslugify('a')\n```",
+                   "```python\nfrom pkg import slugify\nslugify(None)\n```", yes, "ANSWER: 'no error'")
+    orch._reproduce_flip(PLAN)
+    assert [t.failed for t in orch.state.repro_tries] == [[2], []] and "never sets `got`" in seen[1]
+
+
+def test_a_crash_needs_an_outcome_as_expected(orch, monkeypatch):
+    orch.issue.problem_statement = CRASH_ISSUE
+    crash = "```python\nfrom pkg import slugify\ngot = slugify(None)\n```"
+    yes = "BUG: yes\nREASON: crash\n**EXPECTED: {}**\nQUOTE: slugify should drop trailing dashes"
+    seen = replies(monkeypatch, crash, yes.format("'a-b'"), yes.format("'AttributeError'"), yes.format("'no error'"),
+                   "ANSWER: 'no error'")
+    orch._reproduce_flip(PLAN)
+    tries = orch.state.repro_tries
+    assert [t.failed for t in tries] == [[1], [1], []] and [t.rejudged for t in tries] == [False, True, True]
+    assert "EXPECTED must be 'no error'" in seen[2] and orch.state.repro_grade == "STRONG"
+
+
+def test_the_same_program_again_is_pointed_out(orch, monkeypatch):
+    no = "BUG: no\nREASON: it is right"
+    seen = replies(monkeypatch, WRITE, "?", no, WRITE, no, WRITE, no)
+    orch._reproduce_flip(PLAN)
+    assert "same program" not in seen[3] and "written this same program 2 times" in seen[5]
+    assert "must have the lines" not in seen[5]     # a problem of JUDGE's answer, not of the program
+
+
+def test_a_crash_that_is_not_the_bug_shows_line_and_lookup(orch, monkeypatch):
+    crash = "```python\nfrom pkg import slugify\ngot = slugify(None)\n```"
+    seen = replies(monkeypatch, crash, "BUG: no\nREASON: wrong argument", WRITE, JUDGE, "ANSWER: 'a-b'")
+    monkeypatch.setattr(orchestrator.lookup, "crash_help", lambda *a: "def slugify(s):")
+    orch._reproduce_flip(PLAN)
+    assert "The line that failed: `got = slugify(None)`" in seen[2] and "def slugify(s):" in seen[2]
+    assert "AttributeError" in seen[2] and orch.state.repro_grade == "STRONG"
+
+
+def test_own_mistakes_do_not_reach_judge(orch, monkeypatch):
+    seen = replies(monkeypatch, "```python\ngot = nope\n```", WRITE, JUDGE, "ANSWER: 'a-b'")
+    orch._reproduce_flip(PLAN)
+    assert [t.failed for t in orch.state.repro_tries] == [[2], []] and "NameError of its own" in seen[1]
+
+
+def test_weak_is_a_hint_and_cannot_reject(orch, monkeypatch):
+    seen = replies(monkeypatch, WRITE, JUDGE, "ANSWER: 'other'", WRITE)
+    orch._reproduce_flip(PLAN)
+    assert len(seen) == 3   # a second reading that disagrees is not retried
     assert orch.state.repro_grade == "WEAK" and orch.state.repro_script == "" and orch._hint.expected == "'a-b'"
     text = orchestrator.prompts.patch_user(orch.issue, PLAN, "ctx", "", "", hint=orch._hint)
     assert "only a hint" in text and "slugify(INPUT)" in text
 
 
-def test_a_bad_quote_is_retried_and_the_best_grade_is_kept(orch, monkeypatch):
-    bad_quote = REPLY.replace("slugify should drop trailing", "not in the issue at all")
-    replies(monkeypatch, bad_quote, "ANSWER: 'a-b'", REPLY, "ANSWER: 'a-b'")
+def test_a_bad_quote_asks_only_judge_again_and_the_best_grade_is_kept(orch, monkeypatch):
+    bad = JUDGE.replace("slugify should drop trailing", "not in the issue at all")
+    seen = replies(monkeypatch, WRITE, bad, "ANSWER: 'a-b'", JUDGE, "ANSWER: 'a-b'")
     orch._reproduce_flip(PLAN)
-    assert orch.state.repro_grade == "STRONG" and [t.grade for t in orch.state.repro_tries] == ["WEAK", "STRONG"]
+    assert [t.grade for t in orch.state.repro_tries] == ["WEAK", "STRONG"] and orch.state.repro_tries[1].rejudged
+    assert "Your previous answer could not be used: QUOTE is not in the issue" in seen[3]
     orch.state.repro_tries, orch.state.repro_script = [], ""
-    replies(monkeypatch, bad_quote, "ANSWER: 'a-b'", "nothing", "nothing")
+    replies(monkeypatch, WRITE, bad, "ANSWER: 'a-b'", "?", "?", "?")
     orch._reproduce_flip(PLAN)
     assert orch.state.repro_grade == "WEAK" and orch._hint.try_n == 1 and orch.state.repro_script == ""
 
 
-def test_a_disagreeing_second_reading_is_not_retried(orch, monkeypatch):
-    seen = replies(monkeypatch, REPLY, "ANSWER: 'other'", REPLY, "ANSWER: 'a-b'")
+def test_none_after_three_rewrites(orch, monkeypatch):
+    replies(monkeypatch, "nothing", "nothing", "nothing", "nothing")
     orch._reproduce_flip(PLAN)
-    assert orch.state.repro_grade == "WEAK" and len(seen) == 2
-
-
-def test_none_after_two_rewrites(orch, monkeypatch):
-    replies(monkeypatch, "nothing", "nothing", "nothing")
-    orch._reproduce_flip(PLAN)
-    assert orch.state.repro_grade == "NONE" and len(orch.state.repro_tries) == 3 and orch._hint is None
+    assert orch.state.repro_grade == "NONE" and len(orch.state.repro_tries) == 4 and orch._hint is None
 
 
 def test_reflect_only_stores_an_opinion(orch, monkeypatch):
@@ -420,3 +522,40 @@ def test_score_uses_the_right_script():
     assert script_of(weak) == ("weak", "w")
     assert script_of(RunState(run_id="r", issue=issue, repro_script="s")) == ("accepted", "s")
     assert script_of(RunState(run_id="r", issue=issue)) == ("none", "")
+
+
+GOLD = """diff --git a/m.py b/m.py
+--- a/m.py
++++ b/m.py
+@@ -1,4 +1,4 @@
+-X = 1
++X = 2
+ def one():
+     a = 1
+     return a
+@@ -6,6 +6,9 @@
+ @deco
+ def two():
+     b = 1
++    b += 1
+     return b
++
++def new():
++    return 3
+"""
+
+
+def test_gold_functions(tmp_path):
+    from scripts.gold_lines import gold_functions
+    (tmp_path / "m.py").write_text("X = 1\ndef one():\n    a = 1\n    return a\n\n@deco\ndef two():\n    b = 1\n    return b\n")
+    assert gold_functions(GOLD, tmp_path) == {("m.py", "two", 6)}   # not one(), not new(), not X
+
+
+def test_final_script_is_the_graded_one_else_the_last():
+    from scripts.score_repro import final_parts
+    issue = Issue(instance_id="i", repo="r", base_commit="c", version="1", problem_statement="p")
+    tries = [ReproCase(setup="s", body="a", grade="WEAK"), ReproCase(setup="s", body="b", grade="NONE"), ReproCase()]
+    assert final_parts(RunState(run_id="r", issue=issue, repro_grade="WEAK", repro_tries=tries)) == ("s", "a")
+    tries[0].grade = "NONE"
+    assert final_parts(RunState(run_id="r", issue=issue, repro_grade="NONE", repro_tries=tries)) == ("s", "b")
+    assert final_parts(RunState(run_id="r", issue=issue, repro_script="x")) == ("", "x")

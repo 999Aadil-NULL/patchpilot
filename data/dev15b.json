@@ -1,0 +1,174 @@
+{
+ "seed": 2027,
+ "from": "data/dev100.json",
+ "ids": [
+  "sympy__sympy-15678",
+  "django__django-12113",
+  "sympy__sympy-16503",
+  "sympy__sympy-18199",
+  "django__django-15347",
+  "django__django-14855",
+  "django__django-11999",
+  "django__django-14382",
+  "sympy__sympy-23191",
+  "pytest-dev__pytest-5227",
+  "django__django-13964",
+  "django__django-13230",
+  "django__django-13660",
+  "django__django-15819",
+  "django__django-16910"
+ ],
+ "gold_checks": {
+  "sympy__sympy-15678": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "3/3",
+   "empty_f2p": "0/1",
+   "seconds": 25,
+   "note": ""
+  },
+  "django__django-12113": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "0/0",
+   "empty_f2p": "0/1",
+   "seconds": 16,
+   "note": ""
+  },
+  "sympy__sympy-16503": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "121/121",
+   "empty_f2p": "0/1",
+   "seconds": 24,
+   "note": ""
+  },
+  "sympy__sympy-18199": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "113/113",
+   "empty_f2p": "0/1",
+   "seconds": 209,
+   "note": ""
+  },
+  "django__django-15347": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "29/29",
+   "empty_f2p": "0/1",
+   "seconds": 32,
+   "note": ""
+  },
+  "django__django-14855": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "325/325",
+   "empty_f2p": "0/1",
+   "seconds": 86,
+   "note": ""
+  },
+  "django__django-11999": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "30/30",
+   "empty_f2p": "0/1",
+   "seconds": 21,
+   "note": ""
+  },
+  "django__django-14382": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "188/188",
+   "empty_f2p": "0/1",
+   "seconds": 76,
+   "note": ""
+  },
+  "sympy__sympy-23191": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "3/3",
+   "empty_f2p": "0/1",
+   "seconds": 13,
+   "note": ""
+  },
+  "pytest-dev__pytest-5227": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "3/3",
+   "gold_p2p": "34/34",
+   "empty_f2p": "0/3",
+   "seconds": 15,
+   "note": ""
+  },
+  "django__django-13964": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "36/36",
+   "empty_f2p": "0/1",
+   "seconds": 13,
+   "note": ""
+  },
+  "django__django-13230": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "23/23",
+   "empty_f2p": "0/1",
+   "seconds": 18,
+   "note": ""
+  },
+  "django__django-13660": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "2/2",
+   "gold_p2p": "6/6",
+   "empty_f2p": "0/2",
+   "seconds": 16,
+   "note": ""
+  },
+  "django__django-15819": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "18/18",
+   "empty_f2p": "0/1",
+   "seconds": 18,
+   "note": ""
+  },
+  "django__django-16910": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "2/2",
+   "gold_p2p": "36/36",
+   "empty_f2p": "0/2",
+   "seconds": 18,
+   "note": ""
+  }
+ },
+ "rejected_draws": []
+}

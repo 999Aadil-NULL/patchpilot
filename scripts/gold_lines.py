@@ -5,11 +5,13 @@ insertion needs the nearest non-blank line above it, or the line below if the in
 """
 from __future__ import annotations
 
+import ast
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 _FILE_RE = re.compile(r"^diff --git a/(\S+) b/(\S+)")
-_HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@")
+_HUNK_RE = re.compile(r"^@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@")
 
 
 @dataclass(frozen=True)
@@ -84,3 +86,44 @@ def is_shown(t: Target, prompt: str) -> bool:
 
 def missing(patch: str, prompt: str) -> list[Target]:
     return [t for t in targets(patch) if not is_shown(t, prompt)]
+
+
+def _enclosing(tree: ast.Module, line: int, indent: int | None = None) -> tuple[str, int] | None:
+    """(name, first line with decorators) of the innermost function around `line`. With `indent`, only a function
+    whose body can hold a line with that indentation."""
+    best = None
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.lineno <= line <= n.end_lineno \
+                and (indent is None or n.col_offset < indent) and (best is None or n.lineno > best.lineno):
+            best = n
+    return (best.name, min([best.lineno, *(d.lineno for d in best.decorator_list)])) if best else None
+
+
+def gold_functions(patch: str, repo_dir: Path) -> set[tuple[str, str, int]]:
+    """(file, function, first line) of every existing function the patch changes. `repo_dir` is at the base commit.
+    New functions and changes outside of functions give nothing."""
+    out: set[tuple[str, str, int]] = set()
+    path, tree, src, old = "", None, [], 0
+    for line in patch.splitlines():
+        if m := _FILE_RE.match(line):
+            path, tree, old = m.group(1), None, 0
+            file = Path(repo_dir) / path
+            if path.endswith(".py") and file.exists():
+                text = file.read_text(encoding="utf-8", errors="replace")
+                tree, src = ast.parse(text), text.splitlines()
+        elif m := _HUNK_RE.match(line):
+            old = int(m.group(1))
+        elif tree is None or not old or line.startswith("\\"):
+            continue
+        elif line.startswith("-"):
+            if line[1:].strip() and (f := _enclosing(tree, old)):
+                out.add((path, *f))
+            old += 1
+        elif line.startswith("+"):
+            if line[1:].strip():
+                above = next((n for n in range(old - 1, 0, -1) if src[n - 1].strip()), 0)
+                if f := _enclosing(tree, above, len(line[1:]) - len(line[1:].lstrip())):
+                    out.add((path, *f))
+        else:
+            old += 1
+    return out
