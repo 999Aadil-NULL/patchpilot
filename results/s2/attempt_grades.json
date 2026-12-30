@@ -1,0 +1,149 @@
+{
+ "pytest-dev__pytest-7432:e66aebf6ac847654": {
+  "resolved": false,
+  "f2p": "0/1",
+  "p2p": "63/77",
+  "seconds": 11,
+  "first_line": "PASSED testing/test_skipping.py::TestXFail::test_xfail_imperative"
+ },
+ "pytest-dev__pytest-7432:aaabdcaf17a6b5b1": {
+  "resolved": false,
+  "f2p": "1/1",
+  "p2p": "62/77",
+  "seconds": 12,
+  "first_line": "PASSED testing/test_skipping.py::TestXFail::test_xfail_imperative_in_setup_function"
+ },
+ "django__django-14016:45602ae116c466ea": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "9/13",
+  "seconds": 8,
+  "first_line": "    rv = reductor(4)"
+ },
+ "django__django-14016:2ac9e2878e6d8dab": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "12/13",
+  "seconds": 9,
+  "first_line": "    y = copier(x, memo)"
+ },
+ "sympy__sympy-12171:4f8066d4ca15d1f5": {
+  "resolved": false,
+  "f2p": "0/1",
+  "p2p": "7/8",
+  "seconds": 5,
+  "first_line": "    Found existing installation: sympy 1.0.1.dev0"
+ },
+ "pallets__flask-4992:21b7d6a29a0442aa": {
+  "resolved": false,
+  "f2p": "0/1",
+  "p2p": "0/18",
+  "seconds": 5,
+  "first_line": "        )"
+ },
+ "sympy__sympy-21612:b3845fa2d9e79f90": {
+  "resolved": false,
+  "f2p": "0/1",
+  "p2p": "98/98",
+  "seconds": 6,
+  "first_line": "test_Series_str ok"
+ },
+ "pytest-dev__pytest-6116:d56b78592721e3b7": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "0/69",
+  "seconds": 6,
+  "first_line": "NO PARSEABLE TEST OUTPUT"
+ },
+ "sympy__sympy-12481:f975757b22fca1d1": {
+  "resolved": false,
+  "f2p": "0/1",
+  "p2p": "4/7",
+  "seconds": 5,
+  "first_line": "+ bin/test -C --verbose sympy/combinatorics/tests/test_permutations.py"
+ },
+ "django__django-16408:53ef26f5a59d9de9": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "0/18",
+  "seconds": 11,
+  "first_line": "NO PARSEABLE TEST OUTPUT"
+ },
+ "django__django-13551:52bd52664c2f0e72": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "56/56",
+  "seconds": 12,
+  "first_line": "test_check_token_with_nonexistent_token_and_user (auth_tests.test_tokens.TokenGeneratorTest) ... ok"
+ },
+ "django__django-12184:e2d1583a8ec4dfbe": {
+  "resolved": false,
+  "f2p": "0/1",
+  "p2p": "25/25",
+  "seconds": 8,
+  "first_line": "Updated 2 paths from 39f827b82a"
+ },
+ "sympy__sympy-12171:22626ed522088925": {
+  "resolved": false,
+  "f2p": "0/1",
+  "p2p": "7/8",
+  "seconds": 4,
+  "first_line": "    Found existing installation: sympy 1.0.1.dev0"
+ },
+ "pytest-dev__pytest-11148:41d3622b4e2c61fe": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "129/129",
+  "seconds": 12,
+  "first_line": "PASSED testing/acceptance_test.py::TestGeneralUsage::test_multiple_items_per_collector_byid"
+ },
+ "pytest-dev__pytest-11148:c0b08e6624401a84": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "123/129",
+  "seconds": 11,
+  "first_line": "PASSED testing/acceptance_test.py::TestGeneralUsage::test_namespace_import_doesnt_confuse_import_hook"
+ },
+ "pytest-dev__pytest-6116:5dc7cbbc6dc40200": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "0/69",
+  "seconds": 5,
+  "first_line": "NO PARSEABLE TEST OUTPUT"
+ },
+ "pytest-dev__pytest-6116:42fcffcb5709a104": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "0/69",
+  "seconds": 5,
+  "first_line": "NO PARSEABLE TEST OUTPUT"
+ },
+ "django__django-16408:19a740fe1f3eb125": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "17/18",
+  "seconds": 9,
+  "first_line": "              ^^^^^^^^^^^^^^^^^^^^^"
+ },
+ "django__django-14155:13878c7fa8250285": {
+  "resolved": false,
+  "f2p": "0/3",
+  "p2p": "0/89",
+  "seconds": 10,
+  "first_line": "NO PARSEABLE TEST OUTPUT"
+ },
+ "pytest-dev__pytest-9359:89b01b78c305cd5e": {
+  "resolved": false,
+  "f2p": "0/1",
+  "p2p": "0/54",
+  "seconds": 6,
+  "first_line": "NO PARSEABLE TEST OUTPUT"
+ },
+ "django__django-16408:44d04ee8aa50f1ac": {
+  "resolved": false,
+  "f2p": "0/2",
+  "p2p": "0/18",
+  "seconds": 7,
+  "first_line": "NO PARSEABLE TEST OUTPUT"
+ }
+}

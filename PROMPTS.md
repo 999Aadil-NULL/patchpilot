@@ -34,6 +34,8 @@ When both runs finish:
 
 ## S3
 
+Skipped: `moe35b` failed its final check. Go to D2.
+
 > Read CLAUDE.md and docs/DESIGN.md section S3. Build scripts/replay_patch.py and test both phases on
 > one issue with ornith9b. Then give me the commands to generate with all three models and to grade,
 > including when to stop and start Docker.

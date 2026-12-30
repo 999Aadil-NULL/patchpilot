@@ -126,6 +126,10 @@ per issue.
 
 ## S3. Same-prompt patch test (GATE)
 
+**Skipped (2026-12-30).** `moe35b` failed its final check: Windows fell to 558 MB of free RAM while generating, and the
+rule was 1,536 MB. It is dropped for good. `ornith9b` with thinking off and text edits writes the patches. The rest of
+this section is kept as the record of what was planned.
+
 Question: is the MoE really better at writing patches? Everything except the patching model stays
 the same.
 
@@ -135,9 +139,9 @@ settle it. Run `scripts/check_moe.sh` once, from a plain terminal, with WSL at 9
 direct I/O on. The script refuses to start if a condition is not met. It records speed, WSL swap and free Windows
 RAM, and prints PASS or FAIL. The rule is unchanged: above 8 tokens/s in every 3-second window, and at least 1.5 GB
 of Windows RAM free while generating. Loading and the 15 seconds after it are recorded but not judged.
-- PASS: S3 compares three models. Generate with the settings the check used (`LLAMA_LOAD=dio`, `LLAMA_NCMOE=22`)
+- PASS: S3 compares `moe35b` with `ornith9b`. Generate with the settings the check used (`LLAMA_LOAD=dio`, `LLAMA_NCMOE=22`)
   under the same conditions.
-- FAIL: `moe35b` is dropped for good and S3 compares `qwen7b` and `ornith9b`. No more retries.
+- FAIL: `moe35b` is dropped for good and S3 is skipped. No more retries.
 
 `scripts/replay_patch.py` has two separate phases, because the MoE and Docker do not fit in memory
 together:
@@ -147,26 +151,26 @@ together:
    each reply as soon as it is complete, so a stopped run continues where it left off.
 2. `grade`: apply each reply, remove duplicate diffs, grade with the oracle. **Needs no model.**
 
-Both phases are resumable. Run `generate` for `qwen7b`, `ornith9b` and, only after a PASS, `moe35b`.
+Both phases are resumable. Run `generate` for the three rows below. `qwen7b` is not in S3: it solved 0/20 in S2.
 
-**Sampling, fixed in S1b.** Each model uses its own recommended settings, the same for all 4 samples. `qwen7b`
-keeps the pipeline's own temperatures, because it is the baseline.
+**Sampling, fixed in S1b.** Each model uses its own recommended settings, the same for all 4 samples.
 
 | Model | Temperature | top_p | top_k | Thinking | Edit format |
 |---|---|---|---|---|---|
-| `qwen7b` | 0.2 for sample 0, then 0.7 | default | default | none | `text` |
 | `ornith9b` | 0.6 | 0.95 | 20 | off | `text` |
+| `ornith9b` | 0.6 | 0.95 | 20 | off | `tool` |
 | `moe35b` | 1.0 | 0.95 | 20 | off | `text` |
 
-The `moe35b` values are the ones stored in its model file. Set the last two with `LLM_SAMPLING`, which overrides
-the temperature the caller asks for; leave `qwen7b` out of it.
+The `moe35b` values are the ones stored in its model file. Set all of them with `LLM_SAMPLING`, which
+overrides the temperature the caller asks for. For the `tool` row, use the same saved prompt and exchange only the
+format instructions, as in S1b.
 
-Report per model: issues solved by sample 0, issues solved by any of 4, clean-apply rate,
+Report per row: issues solved by sample 0, issues solved by any of 4, clean-apply rate,
 truncations, seconds per reply. Report separately the issues where the lines to edit were visible
 in the prompt, because no model can fix code it was not shown.
 
 **Decision rule, fixed now:** use `moe35b` for WRITE only if it passed the check, solves at least 3 more issues
-than `ornith9b` (any of 4) and averages under 10 minutes per reply. Otherwise use `ornith9b` everywhere.
+than the better `ornith9b` row (any of 4) and averages under 10 minutes per reply. Otherwise use `ornith9b` everywhere.
 
 **GATE.**
 
@@ -254,7 +258,13 @@ did run to the candidates and emit `retrieval_mismatch`.
 rewrite the script. Its opinion is stored for the reviewer. With `v1`, REFLECT stays exactly as it is.
 
 **Result labels:** add `result_label` and `checks_run` to `RunState`, set by code as in `CLAUDE.md`
-section 3, and show them in the dashboard. "No related tests found" is its own state, not a pass.
+section 3, and show them in the dashboard. "No related tests found" is its own state, not a pass. For `needs_review`,
+store the newly failing tests and show them with their output: the reviewer decides whether they expect the old
+behaviour (sympy-12481 in S2) or the patch broke something (django-12184 in S2).
+
+**Final patch:** the attempt with the best label, not the last one. Order: `verified`, `needs_review`,
+`low_confidence`, `failed`. On a tie, take the later attempt. Test every pair of labels, and a tie. This applies with
+`flip`; `v1` keeps its own choice.
 
 **Test on 15 `dev100` issues**, chosen by seed 2027. Run the oracle gold check on them first and replace
 any that fail. Report STRONG, WEAK and NONE counts for `v1`
@@ -358,8 +368,8 @@ variants, and a patch that special-cases `'aadil\n'` must be flagged.
 
 ## D6. Final comparison and README
 
-Run `eval20` once per row, adding one part at a time, with the model chosen in S3:
-B2 (all off), + D2, + D1, + D3, + D4 and D5.
+Run `eval20` once per row, adding one part at a time, with `ornith9b` (thinking off, text edits; S3 was skipped):
+B2 (all off, 4/20), + D2, + D1, + D3, + D4 and D5.
 
 Report per row: resolved, failure labels, result labels, correct but rejected, mean time. State that
 20 issues is too few for small differences to mean anything, and list every post hoc change.
