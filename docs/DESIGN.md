@@ -517,6 +517,8 @@ the most-called functions (what `HARNESS_SBFL` uses today) and against retrieval
 
 ### D3 offline test (human decision, 2026-12-30)
 
+**Result: not accepted** (top 5 on 25 issues: (a) 16, (b) 11, (c) 17, (d) 17). See `results/d3/notes.md`.
+
 No patches and no change to the live pipeline. Code: `agent/localize/record.py`, `agent/localize/walk.py`, scoring in
 `scripts/eval_walk.py`. New runs use `HARNESS_FILL=merge` and `HARNESS_SCRIPT_VETO=0`.
 

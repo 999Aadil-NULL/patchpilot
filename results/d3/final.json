@@ -1,0 +1,951 @@
+[
+ {
+  "run": "p4-d2b-flip-django__django-11999",
+  "iid": "django__django-11999",
+  "grade": "STRONG",
+  "gold": [
+   "Field.contribute_to_class"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 37,
+   "b": 6,
+   "c": 12,
+   "d": 44
+  },
+  "start": "got",
+  "trail": "value: None (__init__) -> 'foo_bar' (set_attributes_from_name) -> 'foo' (_get_FIELD_display) -> fails in the script",
+  "path": [
+   "Model._get_FIELD_display",
+   "force_str",
+   "Field._get_flatchoices",
+   "Field.set_attributes_from_name",
+   "Field.__init__",
+   "Field.contribute_to_class",
+   "Field.get_attname_column",
+   "CharField.__init__",
+   "ModelBase.add_to_class",
+   "ModelBase.__new__"
+  ],
+  "n_path": 13,
+  "n_called": 63,
+  "visits": 81,
+  "walk_stopped": false,
+  "lines": 1022,
+  "calls": 157,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.5,
+  "record_s": 2.29,
+  "walk_s": 0.22
+ },
+ {
+  "run": "p4-d2b-flip-django__django-13660",
+  "iid": "django__django-13660",
+  "grade": "WEAK",
+  "gold": [
+   "Command.handle"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 2,
+   "b": 1,
+   "c": 1,
+   "d": 2
+  },
+  "start": "got",
+  "trail": "value: 'django.core' (call_command) -> None (__getattr__) -> fails in the script",
+  "path": [
+   "Command.handle",
+   "OutputWrapper.flush",
+   "OutputWrapper.__getattr__",
+   "BaseCommand.execute",
+   "OutputWrapper.__init__",
+   "call_command",
+   "BaseCommand.__init__",
+   "load_command_class",
+   "get_commands",
+   "find_commands"
+  ],
+  "n_path": 13,
+  "n_called": 25,
+  "visits": 81,
+  "walk_stopped": false,
+  "lines": 360,
+  "calls": 51,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.44,
+  "record_s": 2.52,
+  "walk_s": 0.04
+ },
+ {
+  "run": "p4-d2b-flip-django__django-15347",
+  "iid": "django__django-15347",
+  "grade": "STRONG",
+  "gold": [
+   "MessageEncoder.default"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 4,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "value: 10 (__init__) -> None (process_messages) -> fails in the script",
+  "path": [
+   "Message.__init__",
+   "MessageDecoder.process_messages",
+   "MessageDecoder.decode",
+   "MessageEncoder.default"
+  ],
+  "n_path": 4,
+  "n_called": 4,
+  "visits": 31,
+  "walk_stopped": false,
+  "lines": 25,
+  "calls": 6,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.31,
+  "record_s": 2.12,
+  "walk_s": 0.01
+ },
+ {
+  "run": "p4-d2b-flip-django__django-15819",
+  "iid": "django__django-15819",
+  "grade": "WEAK",
+  "gold": [
+   "Command.handle_inspection"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 15,
+   "b": null,
+   "c": 15,
+   "d": 4
+  },
+  "start": "got",
+  "trail": "",
+  "path": [],
+  "n_path": 0,
+  "n_called": 176,
+  "visits": 4,
+  "walk_stopped": false,
+  "lines": 15750,
+  "calls": 2569,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.28,
+  "record_s": 2.81,
+  "walk_s": 0.44
+ },
+ {
+  "run": "p4-d2b-flip-django__django-16910",
+  "iid": "django__django-16910",
+  "grade": "WEAK",
+  "gold": [
+   "Query._get_only_select_mask"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 18,
+   "b": 82,
+   "c": 25,
+   "d": 11
+  },
+  "start": "got",
+  "trail": "value: None (create) -> 'AND' (__init__) -> fails in the script",
+  "path": [
+   "Query.__str__",
+   "QuerySet.query",
+   "QuerySet.__init__",
+   "Query.sql_with_params",
+   "QuerySet._clone",
+   "SQLCompiler.as_sql",
+   "Query.get_compiler",
+   "QuerySet._chain",
+   "Query.chain",
+   "QuerySet.only"
+  ],
+  "n_path": 119,
+  "n_called": 204,
+  "visits": 1391,
+  "walk_stopped": false,
+  "lines": 5538,
+  "calls": 874,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.82,
+  "record_s": 2.39,
+  "walk_s": 0.65
+ },
+ {
+  "run": "p4-d2b-flip-sympy__sympy-15678",
+  "iid": "sympy__sympy-15678",
+  "grade": "STRONG",
+  "gold": [
+   "idiff"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "exception",
+  "trail": "",
+  "path": [
+   "idiff",
+   "solve",
+   "Expr.diff",
+   "Basic.subs",
+   "Derivative.__new__",
+   "__sympifyit",
+   "line 92",
+   "Equality.__new__",
+   "call_highest_priority",
+   "Symbol.__new__"
+  ],
+  "n_path": 13,
+  "n_called": 616,
+  "visits": 68,
+  "walk_stopped": false,
+  "lines": 1616971,
+  "calls": 310879,
+  "partial": true,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.88,
+  "record_s": 18.59,
+  "walk_s": 1.87
+ },
+ {
+  "run": "p4-d2b-flip-sympy__sympy-16503",
+  "iid": "sympy__sympy-16503",
+  "grade": "WEAK",
+  "gold": [
+   "PrettyPrinter._print_Sum"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": null,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "",
+  "path": [],
+  "n_path": 0,
+  "n_called": 500,
+  "visits": 4,
+  "walk_stopped": false,
+  "lines": 98330,
+  "calls": 20715,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.8,
+  "record_s": 6.56,
+  "walk_s": 1.73
+ },
+ {
+  "run": "p4-d2b-flip-sympy__sympy-23191",
+  "iid": "sympy__sympy-23191",
+  "grade": "WEAK",
+  "gold": [
+   "PrettyPrinter._print_BasisDependent"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 15,
+   "b": 11,
+   "c": 20,
+   "d": 20
+  },
+  "start": "got",
+  "trail": "value: 2 (_func) -> 263745343847651777 (__hash__) -> -4505242085480707570 (__hash__) -> 957243899581827487 (__hash__) -> 7544606580228095711 (__hash__) -> fails in the script",
+  "path": [
+   "BasisDependent.doit",
+   "AssocOp.doit",
+   "_SympifyWrapper.make_wrapped",
+   "Basic.__hash__",
+   "Vector.components",
+   "Basic.func",
+   "VectorAdd.__new__",
+   "__cacheit",
+   "Vector.separate",
+   "call_highest_priority"
+  ],
+  "n_path": 296,
+  "n_called": 553,
+  "visits": 20000,
+  "walk_stopped": true,
+  "lines": 221219,
+  "calls": 36810,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.76,
+  "record_s": 8.81,
+  "walk_s": 14.31
+ },
+ {
+  "run": "p4-d3-flip-django__django-11133",
+  "iid": "django__django-11133",
+  "grade": "STRONG",
+  "gold": [
+   "HttpResponseBase.make_bytes"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 5,
+   "b": 4,
+   "c": 4,
+   "d": 4
+  },
+  "start": "got",
+  "trail": "value: 'utf-8' (charset) -> b'<memory at 0x79e737926c48>' (make_bytes) -> fails in the script",
+  "path": [
+   "HttpResponse.__init__",
+   "HttpResponse.content",
+   "HttpResponse.content",
+   "HttpResponseBase.make_bytes",
+   "HttpResponseBase.charset",
+   "HttpResponseBase.get",
+   "HttpResponseBase.__setitem__",
+   "HttpResponseBase.__init__",
+   "HttpResponseBase._convert_to_charset",
+   "LazySettings.__getattr__"
+  ],
+  "n_path": 11,
+  "n_called": 11,
+  "visits": 134,
+  "walk_stopped": false,
+  "lines": 126,
+  "calls": 30,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.74,
+  "record_s": 2.09,
+  "walk_s": 0.02
+ },
+ {
+  "run": "p4-d3-flip-django__django-11815",
+  "iid": "django__django-11815",
+  "grade": "WEAK",
+  "gold": [
+   "EnumSerializer.serialize"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": null,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "value: 'Bad' (gettext) -> False (__eq__) -> fails in the script",
+  "path": [
+   "ModelFieldSerializer.serialize",
+   "serializer_factory",
+   "DeconstructableSerializer.serialize_deconstructed",
+   "DeconstructableSerializer._serialize_path",
+   "BaseSerializer.__init__",
+   "BaseSimpleSerializer.serialize",
+   "CharField.__init__",
+   "lazy",
+   "Field.deconstruct",
+   "gettext"
+  ],
+  "n_path": 11,
+  "n_called": 17,
+  "visits": 167,
+  "walk_stopped": false,
+  "lines": 394,
+  "calls": 50,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.7,
+  "record_s": 2.08,
+  "walk_s": 0.12
+ },
+ {
+  "run": "p4-d3-flip-django__django-12308",
+  "iid": "django__django-12308",
+  "grade": "WEAK",
+  "gold": [
+   "display_for_field"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 8,
+   "b": 1,
+   "c": 2,
+   "d": 2
+  },
+  "start": "got",
+  "trail": "value: \"{'foo': 'bar'}\" (display_for_value) -> fails in the script",
+  "path": [
+   "display_for_field",
+   "display_for_value",
+   "Field._get_flatchoices",
+   "Field.__init__",
+   "JSONField.__init__"
+  ],
+  "n_path": 5,
+  "n_called": 5,
+  "visits": 34,
+  "walk_stopped": false,
+  "lines": 73,
+  "calls": 6,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.81,
+  "record_s": 2.86,
+  "walk_s": 0.1
+ },
+ {
+  "run": "p4-d3-flip-django__django-12983",
+  "iid": "django__django-12983",
+  "grade": "WEAK",
+  "gold": [
+   "slugify"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 2,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "value: '___this-is-a-test-' (slugify) -> fails in the script",
+  "path": [
+   "keep_lazy",
+   "slugify"
+  ],
+  "n_path": 2,
+  "n_called": 2,
+  "visits": 14,
+  "walk_stopped": false,
+  "lines": 13,
+  "calls": 4,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.31,
+  "record_s": 2.1,
+  "walk_s": 0.01
+ },
+ {
+  "run": "p4-d3-flip-django__django-13768",
+  "iid": "django__django-13768",
+  "grade": "WEAK",
+  "gold": [
+   "Signal.send_robust"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "",
+  "path": [
+   "Signal.send_robust",
+   "Signal._live_receivers",
+   "Signal.connect",
+   "receiver",
+   "_make_id",
+   "Signal.__init__"
+  ],
+  "n_path": 6,
+  "n_called": 8,
+  "visits": 66,
+  "walk_stopped": false,
+  "lines": 86,
+  "calls": 17,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.82,
+  "record_s": 2.05,
+  "walk_s": 0.01
+ },
+ {
+  "run": "p4-d3-flip-django__django-14667",
+  "iid": "django__django-14667",
+  "grade": "WEAK",
+  "gold": [
+   "Query.add_deferred_loading"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 6,
+   "b": null,
+   "c": 7,
+   "d": 6
+  },
+  "start": "got",
+  "trail": "value: None (__init__) -> 'objects' (contribute_to_class) -> fails in the script",
+  "path": [
+   "QuerySet.query",
+   "QuerySet.__init__",
+   "QuerySet._clone",
+   "QuerySet._chain",
+   "Query.chain",
+   "QuerySet.defer",
+   "QuerySet.only",
+   "BaseManager.get_queryset",
+   "BaseManager._get_queryset_methods",
+   "Query.clone"
+  ],
+  "n_path": 29,
+  "n_called": 128,
+  "visits": 366,
+  "walk_stopped": false,
+  "lines": 2211,
+  "calls": 370,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.84,
+  "record_s": 2.27,
+  "walk_s": 0.48
+ },
+ {
+  "run": "p4-d3-flip-django__django-15789",
+  "iid": "django__django-15789",
+  "grade": "WEAK",
+  "gold": [
+   "json_script"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": null,
+   "c": 1,
+   "d": 1
+  },
+  "start": "exception",
+  "trail": "",
+  "path": [],
+  "n_path": 0,
+  "n_called": 8,
+  "visits": 3,
+  "walk_stopped": false,
+  "lines": 60,
+  "calls": 17,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.83,
+  "record_s": 2.09,
+  "walk_s": 0.0
+ },
+ {
+  "run": "p4-d3-flip-django__django-16046",
+  "iid": "django__django-16046",
+  "grade": "WEAK",
+  "gold": [
+   "format"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 2,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "value: 'N,one' (format) -> fails in the script",
+  "path": [
+   "format",
+   "LazySettings.__getattr__",
+   "LazyObject.__getattribute__",
+   "LazySettings.USE_L10N"
+  ],
+  "n_path": 4,
+  "n_called": 4,
+  "visits": 62,
+  "walk_stopped": false,
+  "lines": 99,
+  "calls": 13,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.73,
+  "record_s": 2.15,
+  "walk_s": 0.01
+ },
+ {
+  "run": "p4-d3-flip-pytest-dev__pytest-5103",
+  "iid": "pytest-dev__pytest-5103",
+  "grade": "WEAK",
+  "gold": [
+   "AssertionRewriter.visit_BinOp",
+   "AssertionRewriter.visit_Call_35",
+   "AssertionRewriter.visit_Starred"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 22,
+   "b": null,
+   "c": 23,
+   "d": 31
+  },
+  "start": "got",
+  "trail": "",
+  "path": [
+   "AssertionRewriter.run",
+   "AssertionRewriter.__init__"
+  ],
+  "n_path": 2,
+  "n_called": 16,
+  "visits": 9,
+  "walk_stopped": false,
+  "lines": 1150,
+  "calls": 155,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.8,
+  "record_s": 1.65,
+  "walk_s": 0.09
+ },
+ {
+  "run": "p4-d3-flip-sympy__sympy-13043",
+  "iid": "sympy__sympy-13043",
+  "grade": "WEAK",
+  "gold": [
+   "decompose"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 2,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "value: 4389694118518841139 (__hash__) -> -7202702903462422143 (__hash__) -> -5300729728929514657 (__hash__) -> fails in the script",
+  "path": [
+   "Basic.__repr__",
+   "decompose",
+   "sstr",
+   "degree_list",
+   "Integer.__add__",
+   "Integer.__radd__",
+   "Basic.args",
+   "Printer.doprint",
+   "Expr.is_number",
+   "Basic.__new__"
+  ],
+  "n_path": 84,
+  "n_called": 153,
+  "visits": 2538,
+  "walk_stopped": false,
+  "lines": 8180,
+  "calls": 1742,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.81,
+  "record_s": 4.73,
+  "walk_s": 0.86
+ },
+ {
+  "run": "p4-d3-flip-sympy__sympy-14817",
+  "iid": "sympy__sympy-14817",
+  "grade": "WEAK",
+  "gold": [
+   "PrettyPrinter._print_MatAdd"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 2,
+   "c": 1,
+   "d": 2
+  },
+  "start": "exception",
+  "trail": "name: 'y' (auto_symbol) -> \"Symbol ('y' )*\" (stringify_expr) -> fails in sympify",
+  "path": [
+   "sympify",
+   "PrettyPrinter._print_MatAdd",
+   "eval_expr",
+   "Printer._print",
+   "parse_expr",
+   "PrettyPrinter.doprint",
+   "SympifyError.__init__",
+   "pretty",
+   "stringify_expr",
+   "pretty_print"
+  ],
+  "n_path": 30,
+  "n_called": 78,
+  "visits": 366,
+  "walk_stopped": false,
+  "lines": 1547,
+  "calls": 368,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 2.07,
+  "record_s": 4.73,
+  "walk_s": 0.35
+ },
+ {
+  "run": "p4-d3-flip-sympy__sympy-17655",
+  "iid": "sympy__sympy-17655",
+  "grade": "STRONG",
+  "gold": [
+   "Point.__mul__"
+  ],
+  "ran": false,
+  "ranks": {
+   "a": 4,
+   "b": null,
+   "c": 4,
+   "d": 6
+  },
+  "start": "exception",
+  "trail": "value: 1 (__hash__) -> 8389048192121911274 (__hash__) -> fails in __add__",
+  "path": [
+   "Point.__add__",
+   "Basic.__str__",
+   "sympify",
+   "sstr",
+   "__sympifyit",
+   "Printer.doprint",
+   "Float.__mul__",
+   "Printer._print",
+   "Point.__new__",
+   "Float.__new__"
+  ],
+  "n_path": 49,
+  "n_called": 108,
+  "visits": 716,
+  "walk_stopped": false,
+  "lines": 3331,
+  "calls": 761,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 2.34,
+  "record_s": 5.51,
+  "walk_s": 0.5
+ },
+ {
+  "run": "p4-d3-flip-sympy__sympy-18835",
+  "iid": "sympy__sympy-18835",
+  "grade": "WEAK",
+  "gold": [
+   "uniq"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "value: 'E' (uniq) -> fails in the script",
+  "path": [
+   "uniq"
+  ],
+  "n_path": 1,
+  "n_called": 1,
+  "visits": 13,
+  "walk_stopped": false,
+  "lines": 88,
+  "calls": 9,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.77,
+  "record_s": 4.96,
+  "walk_s": 0.02
+ },
+ {
+  "run": "p4-d3-flip-sympy__sympy-20212",
+  "iid": "sympy__sympy-20212",
+  "grade": "STRONG",
+  "gold": [
+   "Pow.__new__"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 55,
+   "b": 18,
+   "c": 65,
+   "d": 7
+  },
+  "start": "got",
+  "trail": "value: 0 (__hash__) -> fails in the script",
+  "path": [
+   "Printable.__str__",
+   "Expr.__pow__",
+   "sympify",
+   "Infinity.__neg__",
+   "_PrintFunction.__call__",
+   "_SympifyWrapper.make_wrapped",
+   "__cacheit",
+   "sstr",
+   "call_highest_priority",
+   "Printer.doprint"
+  ],
+  "n_path": 29,
+  "n_called": 31,
+  "visits": 407,
+  "walk_stopped": false,
+  "lines": 373,
+  "calls": 117,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.77,
+  "record_s": 3.45,
+  "walk_s": 0.27
+ },
+ {
+  "run": "p4-d3-flip-sympy__sympy-20639",
+  "iid": "sympy__sympy-20639",
+  "grade": "WEAK",
+  "gold": [
+   "PrettyPrinter._print_Pow",
+   "PrettyPrinter._print_nth_root"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": null,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "value: -846936251792134530 (__hash__) -> 9057741206041051343 (__hash__) -> fails in the script",
+  "path": [
+   "_PrintFunction.__call__",
+   "Expr.__pow__",
+   "_SympifyWrapper.make_wrapped",
+   "pretty",
+   "call_highest_priority",
+   "sympify",
+   "Expr.__rtruediv__",
+   "__cacheit",
+   "Expr._pow",
+   "Integer.__hash__"
+  ],
+  "n_path": 44,
+  "n_called": 126,
+  "visits": 460,
+  "walk_stopped": false,
+  "lines": 3702,
+  "calls": 854,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.83,
+  "record_s": 3.48,
+  "walk_s": 0.32
+ },
+ {
+  "run": "p4-d3-flip-sympy__sympy-21055",
+  "iid": "sympy__sympy-21055",
+  "grade": "STRONG",
+  "gold": [
+   "refine_im"
+  ],
+  "ran": false,
+  "ranks": {
+   "a": 8,
+   "b": null,
+   "c": 8,
+   "d": 10
+  },
+  "start": "got",
+  "trail": "value: -846936251792134530 (__hash__) -> fails in the script",
+  "path": [
+   "refine",
+   "Printable.__str__",
+   "Predicate.__call__",
+   "memoize_property",
+   "__cacheit",
+   "Application.func",
+   "_PrintFunction.__call__",
+   "AssumptionKeys.positive",
+   "Expr.__hash__",
+   "AppliedPredicate.__new__"
+  ],
+  "n_path": 37,
+  "n_called": 142,
+  "visits": 326,
+  "walk_stopped": false,
+  "lines": 8485,
+  "calls": 1235,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.77,
+  "record_s": 3.62,
+  "walk_s": 0.57
+ },
+ {
+  "run": "p4-d3-flip-sympy__sympy-21171",
+  "iid": "sympy__sympy-21171",
+  "grade": "STRONG",
+  "gold": [
+   "LatexPrinter._print_SingularityFunction"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 21,
+   "c": 1,
+   "d": 1
+  },
+  "start": "exception",
+  "trail": "value: None (_print) -> fails in _print",
+  "path": [
+   "Printer._print",
+   "LatexPrinter._print_Pow",
+   "Pow.exp",
+   "Pow.base",
+   "LatexPrinter._print_Add",
+   "LatexPrinter.__init__",
+   "make_property",
+   "latex",
+   "LatexPrinter._print_Mul",
+   "_PrintFunction.__call__"
+  ],
+  "n_path": 91,
+  "n_called": 887,
+  "visits": 3273,
+  "walk_stopped": false,
+  "lines": 2561715,
+  "calls": 515716,
+  "partial": true,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.79,
+  "record_s": 23.49,
+  "walk_s": 37.53
+ }
+]

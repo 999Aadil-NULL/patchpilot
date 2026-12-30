@@ -1,0 +1,296 @@
+{
+ "seed": 2027,
+ "from": "data/dev_extra.json, test",
+ "ids": [
+  "django__django-12308",
+  "sympy__sympy-11897",
+  "django__django-11815",
+  "django__django-11133",
+  "sympy__sympy-20212",
+  "django__django-16041",
+  "sympy__sympy-18835",
+  "django__django-13768",
+  "sympy__sympy-20639",
+  "sympy__sympy-21171",
+  "django__django-16229",
+  "sympy__sympy-17655",
+  "django__django-15320",
+  "django__django-15789",
+  "django__django-11797",
+  "django__django-16046",
+  "django__django-15790",
+  "sympy__sympy-14817",
+  "django__django-12983",
+  "django__django-16816",
+  "pytest-dev__pytest-5103",
+  "sympy__sympy-21055",
+  "sympy__sympy-13043",
+  "django__django-14667",
+  "django__django-15252"
+ ],
+ "gold_checks": {
+  "django__django-12308": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "2/2",
+   "gold_p2p": "20/20",
+   "empty_f2p": "0/2",
+   "seconds": 16,
+   "note": ""
+  },
+  "sympy__sympy-11897": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "95/95",
+   "empty_f2p": "0/1",
+   "seconds": 11,
+   "note": ""
+  },
+  "django__django-11815": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "2/2",
+   "gold_p2p": "44/44",
+   "empty_f2p": "0/2",
+   "seconds": 16,
+   "note": ""
+  },
+  "django__django-11133": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "64/64",
+   "empty_f2p": "0/1",
+   "seconds": 16,
+   "note": ""
+  },
+  "sympy__sympy-20212": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "32/32",
+   "empty_f2p": "0/1",
+   "seconds": 52,
+   "note": ""
+  },
+  "django__django-16041": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "2/2",
+   "gold_p2p": "113/113",
+   "empty_f2p": "0/2",
+   "seconds": 18,
+   "note": ""
+  },
+  "sympy__sympy-18835": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "41/41",
+   "empty_f2p": "0/1",
+   "seconds": 12,
+   "note": ""
+  },
+  "django__django-13768": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "18/18",
+   "empty_f2p": "0/1",
+   "seconds": 17,
+   "note": ""
+  },
+  "sympy__sympy-20639": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "2/2",
+   "gold_p2p": "139/139",
+   "empty_f2p": "0/2",
+   "seconds": 17,
+   "note": ""
+  },
+  "sympy__sympy-21171": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "152/152",
+   "empty_f2p": "0/1",
+   "seconds": 15,
+   "note": ""
+  },
+  "django__django-16229": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "21/21",
+   "empty_f2p": "0/1",
+   "seconds": 15,
+   "note": ""
+  },
+  "sympy__sympy-17655": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "2/2",
+   "gold_p2p": "9/9",
+   "empty_f2p": "0/2",
+   "seconds": 32,
+   "note": ""
+  },
+  "django__django-15320": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "160/160",
+   "empty_f2p": "0/1",
+   "seconds": 20,
+   "note": ""
+  },
+  "django__django-15789": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "17/17",
+   "empty_f2p": "0/1",
+   "seconds": 16,
+   "note": ""
+  },
+  "django__django-11797": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "38/38",
+   "empty_f2p": "0/1",
+   "seconds": 17,
+   "note": ""
+  },
+  "django__django-16046": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "6/6",
+   "empty_f2p": "0/1",
+   "seconds": 15,
+   "note": ""
+  },
+  "django__django-15790": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "12/12",
+   "empty_f2p": "0/1",
+   "seconds": 17,
+   "note": ""
+  },
+  "sympy__sympy-14817": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "111/111",
+   "empty_f2p": "0/1",
+   "seconds": 18,
+   "note": ""
+  },
+  "django__django-12983": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "15/15",
+   "empty_f2p": "0/1",
+   "seconds": 16,
+   "note": ""
+  },
+  "django__django-16816": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "2/2",
+   "gold_p2p": "123/123",
+   "empty_f2p": "0/2",
+   "seconds": 18,
+   "note": ""
+  },
+  "pytest-dev__pytest-5103": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "64/64",
+   "empty_f2p": "0/1",
+   "seconds": 21,
+   "note": ""
+  },
+  "sympy__sympy-21055": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "13/13",
+   "empty_f2p": "0/1",
+   "seconds": 17,
+   "note": ""
+  },
+  "sympy__sympy-13043": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "1/1",
+   "empty_f2p": "0/1",
+   "seconds": 11,
+   "note": ""
+  },
+  "django__django-14667": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "1/1",
+   "gold_p2p": "29/29",
+   "empty_f2p": "0/1",
+   "seconds": 16,
+   "note": ""
+  },
+  "django__django-15252": {
+   "gold_resolved": true,
+   "empty_resolved": false,
+   "passed": true,
+   "gold_f2p": "2/2",
+   "gold_p2p": "34/34",
+   "empty_f2p": "0/2",
+   "seconds": 18,
+   "note": ""
+  }
+ },
+ "rejected_draws": [
+  {
+   "instance_id": "psf__requests-863",
+   "gold_resolved": false,
+   "empty_resolved": false,
+   "passed": false,
+   "gold_f2p": "4/4",
+   "gold_p2p": "59/60",
+   "empty_f2p": "4/4",
+   "seconds": 120,
+   "note": "requests.py::RequestsTestSuite::test_str_data_content_type\nFAILED tests/test_requests.py::RequestsTestSuite::test_unpickled_session_requests\n=================== 7 failed, 69 passed, 1 warning in 56.85s ===================\n>>>>> Test Exit Code: 1\n+ SWEBENCH_TEST_EXIT_CODE=1\n+ : '\n[eval runtime 59.0s]"
+  }
+ ]
+}

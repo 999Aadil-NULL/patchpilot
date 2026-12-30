@@ -123,7 +123,7 @@ and the thinking mode in `run_config`.
 | D1b prompt budget (GATE) | done, at GATE; `HARNESS_FILL=merge` chosen | `git log --grep "^D1b:"` | 50 fresh issues (`data/dev_extra.json`), one run. All lines to edit visible: (a) v1 today 37, (b) v1 filled to 6,000 tokens 36, (c) v1 and `v2` merged, 12,000 tokens, 42. For information: v1 alone at 12,000 tokens 43. See `results/d1b/` |
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
 | D2b flipped reproduction, last version (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2b:"` | 15 new dev issues (`data/dev15b.json`), one run. `flip`: 3 STRONG (2 good), 5 WEAK (1 good), 7 NONE. `v1`: 13 accepted, 2 good. Needed 4 good STRONG, so `flip` stays off and D1 is next. See `results/d2b/` |
-| D3 trace walk, offline test (GATE) | code frozen, final check open | `git log --grep "^D3:"` | Starts from STRONG or WEAK `flip` scripts. Offline first: no patches, no change to the pipeline. See `docs/DESIGN.md` |
+| D3 trace walk, offline test (GATE) | done, at GATE; walk not accepted | `git log --grep "^D3:"` | 25 STRONG or WEAK `flip` scripts (8 from D2b, 17 new), one run, no patches. Right function in the top 5: retrieval 16, walk alone 11, retrieval with the walk 17, control with the most-called functions 17. Needed 19 and better than the control. Nothing in the pipeline changed. See `results/d3/notes.md` |
 | D4 patch in steps | todo | | |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
@@ -315,3 +315,9 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   other 6 are within reach of the walk. (c) wins 1 and loses none, and so does the control (d). A gain of +3 is unlikely.
 - Up to Python 3.11 an exception can change its identity while it passes through calls, so the recorder follows the traceback
   instead. The unit tests run on 3.11 and did not show this; the real containers did.
+- D3 result: (c) +1 against (a), needed +3; 0 lost; equal to the control (d), needed better. So the walk is not used and
+  `HARNESS_TRACE` was not built. The 17 new scripts come from `data/dev25.json`; these 25 issues are now used up too. The 44 unused
+  issues of `data/dev_extra.json` are still untouched.
+- D3, post hoc, information only: the walk cannot see text that is printed into a buffer, and because each line of a call is
+  visited once, it follows only the last round of a loop. Retrieval alone missed the top 5 on 9 of 25 issues; the walk had 1 of them.
+- `psf__requests-863` failed our gold check (one test that must keep passing failed, in a 120 s run). Its cause was not looked into.
