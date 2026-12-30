@@ -127,3 +127,48 @@ def gold_functions(patch: str, repo_dir: Path) -> set[tuple[str, str, int]]:
         else:
             old += 1
     return out
+
+
+def gold_edit_lines(patch: str, repo_dir: Path) -> dict[str, set[int]]:
+    """{file: line numbers at the base commit that must be visible to make the gold edit}. Only existing .py files.
+
+    Removed lines count, except blank ones. A group of added lines without a removed line needs the nearest non-blank line
+    above it, or the one below if it starts the file."""
+    out: dict[str, set[int]] = {}
+    path, src, old = "", None, 0
+    removed: list[int] = []
+    added = False
+
+    def flush() -> None:
+        nonlocal removed, added
+        if src is not None and (removed or added):
+            need = {n for n in removed if src[n - 1].strip()}
+            if not need and added:
+                at = removed[0] if removed else old
+                above = next((n for n in range(min(at - 1, len(src)), 0, -1) if src[n - 1].strip()), 0)
+                need = {above or next((n for n in range(at, len(src) + 1) if src[n - 1].strip()), 1)}
+            out.setdefault(path, set()).update(need)
+        removed, added = [], False
+
+    for line in patch.splitlines():
+        if m := _FILE_RE.match(line):
+            flush()
+            path, src, old = m.group(1), None, 0
+            file = Path(repo_dir) / path
+            if path.endswith(".py") and file.exists():
+                src = file.read_text(encoding="utf-8", errors="replace").split("\n")
+        elif m := _HUNK_RE.match(line):
+            flush()
+            old = int(m.group(1))
+        elif src is None or not old or line.startswith("\\"):
+            continue
+        elif line.startswith("-"):
+            removed.append(old)
+            old += 1
+        elif line.startswith("+"):
+            added = True
+        else:
+            flush()
+            old += 1
+    flush()
+    return out

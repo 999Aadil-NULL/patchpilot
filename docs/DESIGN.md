@@ -200,6 +200,10 @@ embedded; module constants and class attributes after the first method are in no
 Fill the prompt up to a fixed budget of 6,000 tokens (`RETRIEVAL_TOKENS`), best chunks first. A chunk that does not fit is
 skipped and the next one is tried.
 
+**Settings chosen on the tuning half:** BM25 with k1 = 2.0 and b = 0.9; every issue word counts once, a word of the title three
+times; path and symbol words of a chunk count three times; the embedding query is the first 2,000 characters of the issue;
+up to 3 innermost traceback frames go first; any other chunk that needs more than a third of the budget is left out.
+
 **Offline test, no Docker, no patches.** `scripts/eval_retrieval.py`, with the repos checked out at each base commit in
 `cache/dev_repos`.
 
@@ -217,7 +221,7 @@ half. The check half is run and looked at once, after the code is frozen and com
 
 v1 has no budget of 6,000 tokens of its own. Its chunks are packed into it, and the rest is filled with the next best chunks
 of its candidate files. The way of packing (whole small files first or not, chunks that exploration asked for first or last)
-is the one that gives v1 its best result on the tuning half.
+is the one that gives v1 its best result on the tuning half: small files whole first, explored chunks last, 5 files.
 
 **Scores, per issue.** Only `.py` files that the gold patch changes count; new files need nothing. Lines are compared by
 file and line number, not by text.

@@ -266,3 +266,8 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - Found there, not fixed: a test file that gives no readable result before and after the patch counts as a new failure if it
   exits with an error. `tests/gis_tests` can never run in the Django images (no GIS database), so whenever it is picked as a
   related test, every patch is rejected. With the veto off the tests are the only judge, so this matters more now.
+- D1 tuning half (50 issues), all lines to edit visible: v1 without LLM 27, full v1 35, v2 38, the real v1 prompt of today 32. v2
+  was tuned here and v1 got its best of 8 packings here, so these numbers are no evidence. Tried for v2 without a gain:
+  other weights for the embeddings, other RRF constants, a file-level ranking, and a boost for files or functions the issue
+  names. Only the limit for huge chunks (a third of the budget) helped: 36 to 38.
+- D1 times on the tuning half are not valid: runs overlapped and embeddings were cached. Only the check half counts.

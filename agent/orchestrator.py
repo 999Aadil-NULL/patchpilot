@@ -21,6 +21,7 @@ from agent.guards import describe_errors, syntax_check
 from agent.events import emit, save_json, save_step, write_state
 from agent.localize.focus import EditLocations, focus_context, validate_locations
 from agent.localize.repomap import build_repomap, is_test_path, render
+from agent.localize import v2
 from agent.localize.retrieve import _chunks_text, localize
 from agent.localize.trace import TracedCall, refine_context, trace_repro
 from agent.oracle import grade
@@ -167,22 +168,31 @@ class Orchestrator:
         self.sb.start()
         self.repo_dir = self.sb.export_repo(self.repo_dir)
 
+        # RETRIEVE (v2): before PLAN, which then sees the code
+        with_v2 = config.HARNESS_RETRIEVAL == "v2"
+        if with_v2:
+            self.ev("end")
+            self._retrieve_v2()
+            self._stage("planning")
+            self.ev("start")
+
         # PLAN
         plan = llm.complete_json("planner", [
-            {"role": "system", "content": prompts.PLAN_SYSTEM},
-            {"role": "user", "content": prompts.plan_user(self.issue)},
+            {"role": "system", "content": prompts.PLAN_SYSTEM_WITH_CODE if with_v2 else prompts.PLAN_SYSTEM},
+            {"role": "user", "content": prompts.plan_user(self.issue, self.context_text)},
         ], Plan)
         self.state.plan = plan
         self.ev("result", plan=plan.model_dump())
         self.ev("end")
 
-        # LOCALIZE
-        self._stage("localizing")
-        self.ev("start")
-        self.state.context = localize(self.issue, plan, self.repo_dir, run_id=self.run_id)
-        save_step(self.run_id, "localizing", "result", {"issue": self.issue, "plan": plan}, self.state.context)
-        self.context_text = self._build_context(self.state.context)
-        self.ev("end")
+        # LOCALIZE (v1)
+        if not with_v2:
+            self._stage("localizing")
+            self.ev("start")
+            self.state.context = localize(self.issue, plan, self.repo_dir, run_id=self.run_id)
+            save_step(self.run_id, "localizing", "result", {"issue": self.issue, "plan": plan}, self.state.context)
+            self.context_text = self._build_context(self.state.context)
+            self.ev("end")
 
         # REPRODUCE
         self._stage("reproducing")
@@ -207,6 +217,16 @@ class Orchestrator:
             self._focus(plan)
             self.ev("end")
         return plan
+
+    def _retrieve_v2(self) -> None:
+        self._stage("localizing")
+        self.ev("start")
+        self.state.context = ctx = v2.localize(self.issue, self.repo_dir)
+        save_step(self.run_id, "localizing", "result", {"issue": self.issue}, ctx)
+        self.context_text = self._build_context(ctx)
+        self.ev("result", candidate_files=ctx.candidate_files, n_chunks=len(ctx.chunks),
+                chunks=[f"{c.file_path}:{c.symbol} ({c.score})" for c in ctx.chunks])
+        self.ev("end")
 
     def _script_as_hint(self) -> None:
         """HARNESS_SCRIPT_VETO=0: from here on there is no script that could judge a patch, only one to show."""
@@ -312,6 +332,8 @@ class Orchestrator:
 
     # -------------------------------------------------------------- context
     def _build_context(self, ctx: ContextBundle) -> str:
+        if config.HARNESS_RETRIEVAL == "v2":     # already packed to its budget, whole chunks only
+            return prompts.context_block(_chunks_text(ctx.chunks, max_chars=10**9), "")
         files_text = []
         budget = CONTEXT_MAX_CHARS
         full_files: set[str] = set()
@@ -355,7 +377,8 @@ class Orchestrator:
         """Pick edit locations for the patch prompt. Any failure leaves the v1 context in place."""
         ctx = self.state.context
         assert ctx is not None
-        repomap = build_repomap(self.repo_dir, cache_key=self.issue.instance_id)
+        suffix = "" if config.HARNESS_RETRIEVAL == "v1" else f"-{config.HARNESS_RETRIEVAL}"
+        repomap = build_repomap(self.repo_dir, cache_key=self.issue.instance_id + suffix)
         try:
             picked = llm.complete_json("planner", [
                 {"role": "system", "content": prompts.FOCUS_SYSTEM},

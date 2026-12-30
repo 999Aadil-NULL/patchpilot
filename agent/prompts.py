@@ -18,11 +18,18 @@ PLAN_SYSTEM = (
     "You do not have the code yet; reason from the issue text and your knowledge of the project. "
     "Be concrete and concise."
 )
+# HARNESS_RETRIEVAL=v2: PLAN runs after retrieval
+PLAN_SYSTEM_WITH_CODE = (
+    "You are a senior software engineer triaging a GitHub issue in a large Python codebase. "
+    "You see code that a search found for the issue. It may not contain the place that needs the fix. "
+    "Be concrete and concise."
+)
 
 
-def plan_user(issue: Issue) -> str:
+def plan_user(issue: Issue, context: str = "") -> str:
+    """`context` is the retrieved code (v2). v1 plans before it has any."""
     return (
-        f"{_issue_block(issue)}\n\n"
+        f"{_issue_block(issue)}\n\n{context}"
         "Produce a fix plan:\n"
         "- kind: 'bug' or 'feature'\n"
         "- summary: one or two sentences on what is wrong / requested\n"
