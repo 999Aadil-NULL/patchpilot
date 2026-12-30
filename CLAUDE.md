@@ -85,6 +85,7 @@ that is shown to the reviewer and does not change the label.
 | `HARNESS_TRACE` | `0` / `1` (needs `flip`) | D3 |
 | `HARNESS_PATCH` | `v1` / `steps` | D4 |
 | `HARNESS_BEHAVIOR` | `0` / `1` (needs `flip`) | D5 |
+| `HARNESS_V1_SCRIPT_VETO` | `1` (old behaviour, default in code) / `0` (run scripts for new runs; `v1` only) | not built yet |
 
 Older flags stay as they are: `HARNESS_LINT`, `HARNESS_FOCUS`, `HARNESS_SAMPLES`, `HARNESS_SBFL`.
 Phase 4 runs use `LINT=1 FOCUS=0 SAMPLES=1 SBFL=0 MAX_ATTEMPTS=3`. Record all flags, the model alias
@@ -244,3 +245,7 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   `1` is the old behaviour and the default in code, new runs use `0`. Reason: 0 of 9 accepted `v1` scripts were good on the
   15 `dev100` issues of D2. (On the 5 pilot issues, which D2 was tuned on, 3 of 4 were good.) The spec is in
   `docs/DESIGN.md`; not built yet.
+- Correction to the note above (human decision, 2026-12-30, before the D2b test was scored): the 5 pilot issues tuned `flip`,
+  not `v1`, so they count for `v1`. The reason is therefore 3 of 13 accepted `v1` scripts good, on 20 dev issues. The `v1`
+  results of the D2b test are added to that count. Rule: `v1` scripts stay hint-only unless at least 3 in 4 accepted scripts
+  are good over all these dev issues, the same bar as for STRONG.

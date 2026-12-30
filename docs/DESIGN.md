@@ -354,8 +354,18 @@ accepted or WEAK one, otherwise the last try. List which of them failed, or gave
 **Not built yet.** Decided by the human on 2026-12-30, before any result of the D2b test was seen. It does not depend on
 that result.
 
-**Why.** On the 15 dev issues of D2, 0 of the 9 `v1` scripts that our check accepted were good: all 9 also fail with the
+**Why.** Only 3 of the 13 `v1` scripts that our check accepted on dev issues were good. The other 10 also fail with the
 gold patch, so each would have rejected a correct patch.
+
+| Dev issues | Issues | Accepted | Good |
+|---|---|---|---|
+| D2 pilot (tuned `flip` only; the `v1` prompt did not change) | 5 | 4 | 3 |
+| D2 test | 15 | 9 | 0 |
+| D2b test | 15 | to be added | to be added |
+| **Total so far** | 20 | 13 | 3 |
+
+**Rule, fixed before the D2b test was scored:** `v1` scripts stay hint-only unless at least 3 in 4 accepted scripts are
+good over all these dev issues. This is the same bar as for STRONG.
 
 | Value | Meaning |
 |---|---|
