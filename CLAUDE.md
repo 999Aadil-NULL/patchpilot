@@ -119,7 +119,7 @@ and the thinking mode in `run_config`.
 | S1b edit tool, 10 dev prompts, moe35b retry | done | `git log --grep "^S1b:"` | Usable PATCH edits on 10 dev prompts: ornith9b `text` 6/10, ornith9b `tool` 6/10, qwen7b `text` 6/10. By the fixed rule ornith9b keeps `text`, thinking off. moe35b dropped later, see S3. See `results/s1/dev_compare_s1b.md` |
 | S2 failure labels and baselines (GATE) | done, at GATE | `git log --grep "^S2:"` | eval20. B1 qwen7b: 0/20 resolved, 7 wrong_file, 4 code_not_shown, 2 not_applied, 7 wrong_fix. B2 ornith9b: 4/20 official, 3 hold up (django-12184 drops the first positional URL argument, which official grading does not test), 5 / 2 / 1 / 8. Our checks rejected all 4 of these (django-12184 rightly, see section 7) and accepted 5 wrong patches (B2), 2 (B1). See `results/s2/labels.md` |
 | S3 same-prompt patch test (GATE) | skipped | | moe35b failed its final check (`results/s1/moe35b-check.json`), so there is nothing to compare |
-| D1 retrieval v2 | todo | | |
+| D1 retrieval v2 (GATE) | done, at GATE; `v2` not accepted | `git log --grep "^D1:"` | 50 check issues of `dev100`, one run, 6,000 tokens. All lines to edit visible: v1 without LLM 28, full v1 32, `v2` 33. Needed +4, got +1, so `v2` stays off. 32.8 s per issue against 44.2 s for full v1. See `results/d1/` |
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
 | D2b flipped reproduction, last version (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2b:"` | 15 new dev issues (`data/dev15b.json`), one run. `flip`: 3 STRONG (2 good), 5 WEAK (1 good), 7 NONE. `v1`: 13 accepted, 2 good. Needed 4 good STRONG, so `flip` stays off and D1 is next. See `results/d2b/` |
 | D3 trace walk | todo, right after D1 | | Starts from STRONG or WEAK `flip` scripts; only raises rankings and adds hints |
@@ -271,3 +271,10 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   other weights for the embeddings, other RRF constants, a file-level ranking, and a boost for files or functions the issue
   names. Only the limit for huge chunks (a third of the budget) helped: 36 to 38.
 - D1 times on the tuning half are not valid: runs overlapped and embeddings were cached. Only the check half counts.
+- D1 result: `v2` lost 5 issues that full v1 had (sympy-17022, django-12497, pytest-5413, django-12915, sympy-19487) and won 6.
+  The +3 of the tuning half shrank to +1. Both check scores were taken once, on the code of commit f6ce1ff.
+- D1, post hoc, information only: the real v1 prompt of today shows all lines on 28 of the 50 check issues, against 32 when the
+  same v1 result is filled up to 6,000 tokens (tuning half: 32 against 35). It is seldom full: about 3,700 tokens at the
+  median on the check half. Full v1 or `v2` had all lines on 38 of 50, but that is two prompts of 6,000 tokens each.
+- Both halves of `dev100` have now been used for retrieval. A new retrieval idea has no untouched check set left in it.
+- `v2` inside the full pipeline (PLAN after retrieval) ran only in unit tests.

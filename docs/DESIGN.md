@@ -233,6 +233,8 @@ file and line number, not by text.
 **Rule, fixed before any run:** accept `v2` if, on the 50 check issues, all lines to edit are visible on at least 4 more issues
 than with `v1-full`. **GATE.**
 
+**Result:** 33 of 50 with `v2`, 32 with `v1-full`: +1, so `v2` is not accepted and stays off. See `results/d1/report.md`.
+
 **Also report:** the issues that `v2` loses and `v1-full` had, the time per issue, and, for information only, what the real
 v1 prompt shows today without the 6,000-token limit (up to 60,000 characters).
 
