@@ -92,7 +92,7 @@ def hold_up(tag: str, resolved: list[str]) -> str:
     return f" official, {len(resolved) - bad} hold up" if bad else ""
 
 
-def report(got: dict[str, list[dict]], ids: list[str]) -> str:
+def report(got: dict[str, list[dict]], ids: list[str], title: str = "S2: failure labels on eval20") -> str:
     tags = list(got)
     by = {t: {r["instance_id"]: r for r in got[t]} for t in tags}
     n = {t: len(got[t]) for t in tags}
@@ -109,8 +109,9 @@ def report(got: dict[str, list[dict]], ids: list[str]) -> str:
 
     head = f"| | {' | '.join(tags)} |\n|---|" + "---|" * len(tags)
     count = {t: Counter(r["label"] for r in got[t]) for t in tags}
-    lines = ["# S2: failure labels on eval20", "",
-             "One label per issue, the first that applies. Counts, not percentages: one issue is 5 points.", "", head,
+    lines = [f"# {title}", "",
+             f"One label per issue, the first that applies. Counts, not percentages: one issue is {100 / max(1, len(ids)):g} points.",
+             "", head,
              *(f"| {'**' + lab + '**' if lab == 'resolved' else lab} | "
                + " | ".join(f"{count[t][lab]}/{n[t]}" + (hold_up(t, [r["instance_id"] for r in got[t] if r["label"] == lab])
                                                       if lab == "resolved" else "") for t in tags) + " |"

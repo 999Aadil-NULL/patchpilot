@@ -124,6 +124,7 @@ and the thinking mode in `run_config`.
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
 | D2b flipped reproduction, last version (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2b:"` | 15 new dev issues (`data/dev15b.json`), one run. `flip`: 3 STRONG (2 good), 5 WEAK (1 good), 7 NONE. `v1`: 13 accepted, 2 good. Needed 4 good STRONG, so `flip` stays off and D1 is next. See `results/d2b/` |
 | D3 trace walk, offline test (GATE) | done, at GATE; walk not accepted | `git log --grep "^D3:"` | 25 STRONG or WEAK `flip` scripts (8 from D2b, 17 new), one run, no patches. Right function in the top 5: retrieval 16, walk alone 11, retrieval with the walk 17, control with the most-called functions 17. Needed 19 and better than the control. Nothing in the pipeline changed. See `results/d3/notes.md` |
+| P0 against P1, prompt size on patches (GATE) | running | `git log --grep "^P0P1:"` | 40 dev issues (`data/dev40.json`), full pipeline, `HARNESS_FILL` 0 against `merge`. Rule and design in `docs/DESIGN.md` |
 | D4 patch in steps | todo | | |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
@@ -321,3 +322,9 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - D3, post hoc, information only: the walk cannot see text that is printed into a buffer, and because each line of a call is
   visited once, it follows only the last round of a loop. Retrieval alone missed the top 5 on 9 of 25 issues; the walk had 1 of them.
 - `psf__requests-863` failed our gold check (one test that must keep passing failed, in a 120 s run). Its cause was not looked into.
+- Human decision, 2026-12-30: D3 is accepted as a miss, the walk is not used for ranking. Keep `record.py` and `walk.py`: D4 will test
+  value trails as a hint for the model.
+- P0 against P1 (human decision, 2026-12-30): 40 issues of `data/dev40.json`; its 15 `for_d4` issues are for developing D4. Rule: keep
+  `merge` if P1 resolves at least as many issues as P0, otherwise go back to `0`.
+- The embedding model now also lies in `~/.cache/fastembed`. `run_fill_pairs.sh` uses that copy offline and stops if it is missing.
+  Before, the model lay only in `/tmp`, and the code silently takes another model if a download fails.

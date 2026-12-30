@@ -266,6 +266,21 @@ For information only: v1 alone filled to 12,000 tokens, which shows how much of 
 
 ---
 
+### P0 against P1: does the larger prompt lead to more correct patches? (human decision, 2026-12-30)
+
+D1b only measured which lines the prompt shows. This test measures patches. Two full pipeline runs with ornith9b and
+`HARNESS_SCRIPT_VETO=0`, everything else as in B2: **P0** with `HARNESS_FILL=0`, **P1** with `HARNESS_FILL=merge`.
+
+- **Issues:** 40 drawn with seed 2027 from the 55 gold-checked issues of the D2, D2b and D3 test sets (`data/dev40.json`). The other
+  15 (`for_d4` in that file) are kept for developing D4.
+- **Order:** P0 and then P1 on each issue before the next one, so a partial run is still a fair comparison. Both use the same
+  cached PLAN and LOCALIZE replies.
+- **Rule, fixed before the run:** keep `merge` if P1 resolves at least as many issues as P0 by official grading. Otherwise new
+  runs go back to `0`.
+- Runner: `scripts/run_fill_pairs.sh`. Report: `scripts/compare_fill.py`, to `results/p0p1/`.
+
+---
+
 ## D2. Flipped reproduction (`HARNESS_REPRO=flip`)
 
 Writing a script that fails on purpose is hard for a small model. Ask it to demonstrate the bug, and
@@ -517,7 +532,8 @@ the most-called functions (what `HARNESS_SBFL` uses today) and against retrieval
 
 ### D3 offline test (human decision, 2026-12-30)
 
-**Result: not accepted** (top 5 on 25 issues: (a) 16, (b) 11, (c) 17, (d) 17). See `results/d3/notes.md`.
+**Result: not accepted** (top 5 on 25 issues: (a) 16, (b) 11, (c) 17, (d) 17). See `results/d3/notes.md`. The human accepted
+this (2026-12-30): the walk is not used for ranking. The recorder and the walker stay, because D4 will test value trails as a hint.
 
 No patches and no change to the live pipeline. Code: `agent/localize/record.py`, `agent/localize/walk.py`, scoring in
 `scripts/eval_walk.py`. New runs use `HARNESS_FILL=merge` and `HARNESS_SCRIPT_VETO=0`.
