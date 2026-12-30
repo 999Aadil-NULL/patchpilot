@@ -261,6 +261,9 @@ shows them on at least 4 more than (b). Otherwise keep the simpler one.
 
 For information only: v1 alone filled to 12,000 tokens, which shows how much of (c) comes from the larger budget.
 
+**Result:** (a) 37, (b) 36, (c) 42 of 50, so `HARNESS_FILL=merge` for new runs (the default in code stays `0`). v1 alone at
+12,000 tokens had 43, so on these issues the gain came from the budget, not from `v2`. See `results/d1b/report.md`.
+
 ---
 
 ## D2. Flipped reproduction (`HARNESS_REPRO=flip`)

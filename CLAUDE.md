@@ -120,6 +120,7 @@ and the thinking mode in `run_config`.
 | S2 failure labels and baselines (GATE) | done, at GATE | `git log --grep "^S2:"` | eval20. B1 qwen7b: 0/20 resolved, 7 wrong_file, 4 code_not_shown, 2 not_applied, 7 wrong_fix. B2 ornith9b: 4/20 official, 3 hold up (django-12184 drops the first positional URL argument, which official grading does not test), 5 / 2 / 1 / 8. Our checks rejected all 4 of these (django-12184 rightly, see section 7) and accepted 5 wrong patches (B2), 2 (B1). See `results/s2/labels.md` |
 | S3 same-prompt patch test (GATE) | skipped | | moe35b failed its final check (`results/s1/moe35b-check.json`), so there is nothing to compare |
 | D1 retrieval v2 (GATE) | done, at GATE; `v2` not accepted | `git log --grep "^D1:"` | 50 check issues of `dev100`, one run, 6,000 tokens. All lines to edit visible: v1 without LLM 28, full v1 32, `v2` 33. Needed +4, got +1, so `v2` stays off. 32.8 s per issue against 44.2 s for full v1. See `results/d1/` |
+| D1b prompt budget (GATE) | done, at GATE; `HARNESS_FILL=merge` chosen | `git log --grep "^D1b:"` | 50 fresh issues (`data/dev_extra.json`), one run. All lines to edit visible: (a) v1 today 37, (b) v1 filled to 6,000 tokens 36, (c) v1 and `v2` merged, 12,000 tokens, 42. For information: v1 alone at 12,000 tokens 43. See `results/d1b/` |
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
 | D2b flipped reproduction, last version (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2b:"` | 15 new dev issues (`data/dev15b.json`), one run. `flip`: 3 STRONG (2 good), 5 WEAK (1 good), 7 NONE. `v1`: 13 accepted, 2 good. Needed 4 good STRONG, so `flip` stays off and D1 is next. See `results/d2b/` |
 | D3 trace walk | todo, right after D1 | | Starts from STRONG or WEAK `flip` scripts; only raises rankings and adds hints |
@@ -295,3 +296,15 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - Official grading uses the same swebench parser and still has the gap; `agent/oracle.py` is unchanged, so that our grades
   stay the official ones. No B1 or B2 result would change: the 14 saved official logs of sympy patches get the same grade,
   and the 9 sympy attempts whose tests ran, run again, get no additional new failure from a last test.
+- D1b result: (b) -1 against (a), needed +3; (c) +6 against (b), needed +4. So new runs use `HARNESS_FILL=merge`; the default in
+  code stays `0` and `run_baselines.sh` is pinned to `0`. The scripts of new runs must set it.
+- D1b caveat: v1 alone filled to 12,000 tokens had 43 of 50, one more than `merge`, without the extra time of `v2`. On the
+  used-up `dev100` it was the other way round: `merge` 43 and 39, v1 alone 36 and 34. The rule had no place for this version,
+  so choosing it instead would be post hoc.
+- D1b: on django-15320 v1's PLAN reply was invalid JSON, which ends the issue in the pipeline. `merge` counts it as visible
+  through `v2`, but a real run would not get there. Without it (c) is +5 against (b), and the choice is the same.
+- D1b: WSL restarted during the run (35 of 50 `v2` issues done). It was resumed on the same code. The embedding model had been in
+  `/tmp`, was lost and downloaded again; 272 vectors made before the restart come out the same. The `v2` times are not
+  reliable: a language server took a core and 3.8 GB, and sympy-15346 alone took 713 s for huge generated functions, which
+  `v2` embeds although it never shows them. The median is 17 s.
+- `merge` inside the full pipeline ran only in unit tests, and no patch was made with a 12,000-token prompt yet.
