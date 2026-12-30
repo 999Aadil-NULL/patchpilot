@@ -67,6 +67,7 @@ class Attempt(BaseModel):
     repro: Optional[TestResult] = None
     regression: Optional[TestResult] = None
     regression_files: list[str] = []
+    dropped_tests: list[str] = []  # related test files that cannot run on the unpatched code, "file: reason"
     candidates: list[dict] = []   # H4: diff + result summary of each sampled candidate
     # D2, only filled with HARNESS_REPRO=flip
     result_label: str = ""        # verified | needs_review | low_confidence | failed, set by code

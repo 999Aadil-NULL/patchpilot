@@ -37,6 +37,7 @@ _EXC_LINE_RE = re.compile(r"^([A-Za-z_][\w.]*)(?::|$)")
 REPRO_REWRITES = 2
 FLIP_REWRITES = 3                    # HARNESS_REPRO=flip, for all reasons together
 MAX_REGRESSION_FILES = 3
+MAX_DROPPED_FILES = 10               # stop looking for test files that can run after this many that cannot
 FULL_FILE_MAX_LINES = 500
 CONTEXT_MAX_CHARS = 60_000
 CODER_CHUNK_CHARS = 12_000
@@ -101,6 +102,25 @@ def _ok(status: str) -> bool:
     return status in ("PASSED", "XFAIL", "SKIPPED")
 
 
+_NO_TESTS_RE = re.compile(r"^Ran 0 tests in |tests finished: 0 passed", re.M)
+
+
+def _cannot_run(res: TestResult, statuses: dict[str, str]) -> str:
+    """Why a test file is of no use as a check, from its run on the unpatched code; empty when it is fine.
+
+    No readable result and exit 0 is fine: sympy prints the result of a file's last test in a way the parser misses.
+    """
+    if res.exec.timed_out:
+        return "did not finish on the unpatched code"
+    out = res.exec.stdout + "\n" + res.exec.stderr
+    if any(st in ("PASSED", "XFAIL") for st in statuses.values()):
+        return ""
+    if res.passed:
+        return "no test in it runs" if statuses or _NO_TESTS_RE.search(out) else ""
+    last = next((ln.strip() for ln in reversed(out.splitlines()) if ln.strip()), "")
+    return f"no test in it passes on the unpatched code (exit {res.exec.exit_code}): {last[:200]}"
+
+
 class Orchestrator:
     stop_after: str = ""
     _hint: ReproCase | None = None   # flip only: a WEAK script, or any script with HARNESS_SCRIPT_VETO=0
@@ -118,10 +138,11 @@ class Orchestrator:
         self.context_text = ""
         self.patch_context = ""
         self._baseline: dict[str, dict[str, str]] = {}  # test file → status map at base commit
+        self._unusable: dict[str, str] = {}              # test file → why it cannot run at base commit; "" = it can
         self._new_failures: dict[int, list[str]] = {}    # attempt n → "file::test: STATUS"
         self._reflections: dict[int, str] = {}           # attempt n → reflection analysis
         self._repro_fixes = 0
-        self._tests_compared: dict[int, int] = {}        # attempt n → tests with a readable result at base
+        self._tests_compared: dict[int, int] = {}        # attempt n → tests that pass at base
 
     # -------------------------------------------------------------- bookkeeping
     def _stage(self, status: str) -> None:
@@ -313,7 +334,7 @@ class Orchestrator:
         if not applied or (att.repro is not None and not att.repro.passed and att.regression is None):
             tests = "not_run"
         elif att.regression is None:
-            tests = "none_found"
+            tests = "none_can_run" if att.dropped_tests else "none_found"
         elif att.new_failures:
             tests = "new_failures"
         else:
@@ -322,7 +343,7 @@ class Orchestrator:
             "script": self.state.repro_grade or "NONE",
             "script_passes": att.repro.passed if att.repro is not None else None,
             "related_tests": tests, "test_files": att.regression_files, "tests_compared": compared,
-            "new_failures": len(att.new_failures),
+            "new_failures": len(att.new_failures), "dropped_tests": att.dropped_tests,
         }
         if not config.HARNESS_SCRIPT_VETO:
             att.checks_run["script_only_a_hint"] = True
@@ -864,6 +885,37 @@ class Orchestrator:
 
     # -------------------------------------------------------------- regression
     def _regression_files(self, att: Attempt) -> list[str]:
+        """The best related test files that can run on the unpatched code; the others go to `att.dropped_tests`.
+        The patch is in the tree: it is stashed for the first run of a file."""
+        picked: list[str] = []
+        att.dropped_tests = []
+        first_runs: dict[str, int] = {}
+        try:
+            for f in self._related_tests(att):
+                if len(picked) == MAX_REGRESSION_FILES or len(att.dropped_tests) == MAX_DROPPED_FILES:
+                    break
+                if f not in self._baseline:
+                    if not first_runs:
+                        self._stash()
+                    first_runs[f] = 0
+                    res, self._baseline[f] = self._run_file(f)
+                    self._unusable[f] = _cannot_run(res, self._baseline[f])
+                    first_runs[f] = len(self._baseline[f])
+                if self._unusable.get(f):
+                    att.dropped_tests.append(f"{f}: {self._unusable[f]}")
+                else:
+                    picked.append(f)
+        finally:
+            if first_runs:
+                self._unstash()
+        if first_runs:
+            self.ev("info", check="regression_baseline", files=list(first_runs), counts=first_runs)
+        if att.dropped_tests:
+            self.ev("info", attempt=att.n, check="regression_dropped", files=att.dropped_tests)
+        return picked
+
+    def _related_tests(self, att: Attempt) -> list[str]:
+        """All test files that import or are named after an edited module, best first."""
         modified = sorted({e.file_path for e in att.edits if e.file_path.endswith(".py")})
         scores: dict[str, float] = {}
         for path in modified:
@@ -890,7 +942,7 @@ class Orchestrator:
         ranked = sorted(scores, key=lambda f: (-scores[f], len(f), f))
         if self.issue.repo == "django/django":
             ranked = [f for f in ranked if f.startswith("tests/")]
-        return ranked[:MAX_REGRESSION_FILES]
+        return ranked
 
     def _run_file(self, f: str) -> tuple[TestResult, dict[str, str]]:
         """Run ONE test file (test names collide across files) and parse the FULL log before trimming."""
@@ -902,17 +954,7 @@ class Orchestrator:
         return TestResult(passed=r.passed, exec=ex, failure_summary=r.failure_summary), statuses
 
     def _run_regression(self, files: list[str], n: int) -> TestResult:
-        missing = [f for f in files if f not in self._baseline]
-        if missing:  # baseline on the base commit: stash the patch, run, restore
-            self._stash()
-            try:
-                for f in missing:
-                    self._baseline[f] = self._run_file(f)[1]
-            finally:
-                self._unstash()
-            self.ev("info", check="regression_baseline", files=missing,
-                    counts={f: len(self._baseline[f]) for f in missing})
-
+        """Compare `files` with their runs on the unpatched code, which `_regression_files` has made."""
         new_failures: list[str] = []
         summaries: list[str] = []
         all_passed_exit = True
@@ -924,9 +966,9 @@ class Orchestrator:
             total_dur += res.exec.duration_s
             all_passed_exit &= res.passed
             base = self._baseline[f]
-            if not base and not now:  # unparseable both times → rely on exit status
+            if not base:  # it passes on the unpatched code, but without a readable result → rely on exit status
                 if not res.passed:
-                    new_failures.append(f"{f}: run failed (exit {res.exec.exit_code}, no parseable results)")
+                    new_failures.append(f"{f}: run failed (exit {res.exec.exit_code}); it passes on the unpatched code")
                     summaries.append(res.failure_summary)
                 continue
             def _fails(cur_map: dict[str, str]) -> dict[str, str]:
@@ -950,7 +992,7 @@ class Orchestrator:
                 new_failures += file_fail
                 summaries.append(failure_summary(res.exec.stdout, res.exec.stderr, 30))
         self._new_failures[n] = new_failures
-        self._tests_compared[n] = sum(len(self._baseline[f]) for f in files)
+        self._tests_compared[n] = sum(sum(_ok(st) for st in self._baseline[f].values()) for f in files)
         summary = ""
         if new_failures:
             summary = "NEW failures vs base commit:\n" + "\n".join(new_failures[:40]) + "\n\n" + \

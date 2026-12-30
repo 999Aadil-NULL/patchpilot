@@ -30,7 +30,8 @@ def main() -> int:
         t.add_row(f"attempt {a.n}",
                   f"edits={len(a.edits)} apply_errors={len(a.apply_errors)} "
                   f"repro={'-' if a.repro is None else a.repro.passed} "
-                  f"regression={'-' if a.regression is None else a.regression.passed} {a.regression_files}")
+                  f"regression={'-' if a.regression is None else a.regression.passed} {a.regression_files}"
+                  + (f" left out: {'; '.join(a.dropped_tests)}" if a.dropped_tests else ""))
     passed = st.result_label or ("PASS (regression only)" if st.regression_only else "PASS")
     t.add_row("agent verification", passed if st.status in ("awaiting_review", "approved") else "FAIL")
     t.add_row("official grading", "-" if st.oracle is None else ("RESOLVED" if st.oracle.resolved else "NOT RESOLVED"))

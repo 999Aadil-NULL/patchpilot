@@ -188,7 +188,9 @@ LABEL_TEXT = {"verified": "VERIFIED", "needs_review": "NEEDS REVIEW", "low_confi
 LABEL_KIND = {"verified": "ok", "needs_review": "wait", "low_confidence": "wait", "failed": "bad"}
 LABEL_ICON = {"verified": "✅", "needs_review": "🔶", "low_confidence": "⚠️", "failed": "❌"}
 TESTS_TEXT = {"no_new_failures": "no test newly fails", "new_failures": "some tests newly fail",
-              "none_found": "no related tests found", "not_readable": "ran, but no result could be read",
+              "none_found": "no related tests found",
+              "none_can_run": "none of the related test files can run on the unpatched code",
+              "not_readable": "ran, but no result could be read",
               "not_run": "not run"}
 
 
@@ -200,7 +202,15 @@ def checks_text(checks: dict) -> str:
     script = "shown as a hint only" if checks.get("script_only_a_hint") else passes[checks.get("script_passes")]
     return (f"- Script: {checks.get('script', 'NONE')}, {script}\n"
             f"- Related tests: {TESTS_TEXT.get(checks.get('related_tests', ''), 'not run')}"
-            + (f" ({n} tests compared in {files})" if n else ""))
+            + (f" ({n} tests compared in {files})" if n else "")
+            + dropped_text(checks.get("dropped_tests", [])))
+
+
+def dropped_text(dropped: list[str]) -> str:
+    if not dropped:
+        return ""
+    return "\n- Test files left out, because they cannot be used on the unpatched code:\n" + "\n".join(
+        f"  - `{f}`" for f in dropped)
 
 
 def badge(label: str, value: str, kind: str) -> str:
@@ -384,6 +394,8 @@ def render_run(run_id: str) -> None:
                                 f" · {a.regression.exec.duration_s:.0f}s")
                     if a.regression.failure_summary:
                         st.code(a.regression.failure_summary[-4000:], language="text")
+                if a.dropped_tests and not a.checks_run:
+                    st.markdown(dropped_text(a.dropped_tests))
                 if a.review_note:
                     st.info(f"**Model's opinion** (does not change the label): {a.review_note}")
                 for e in events if not a.review_note else []:
@@ -414,6 +426,8 @@ def render_run(run_id: str) -> None:
             elif final is not None:
                 if state.result_label:
                     st.markdown(f"**{LABEL_TEXT[state.result_label]}**\n\n{checks_text(state.checks_run)}")
+                elif final.dropped_tests:
+                    st.markdown(dropped_text(final.dropped_tests))
                 if final.new_failures:
                     st.warning("These existing tests newly fail. Decide whether they expect the old behaviour or the "
                                "patch broke something:\n\n" + "\n".join(f"- `{t}`" for t in final.new_failures[:40]))

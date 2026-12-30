@@ -385,7 +385,8 @@ LABELS = ("verified", "needs_review", "low_confidence", "failed")   # best first
 
 
 def label(*, applied: bool, strong: bool, script_passed: bool | None, tests: str) -> str:
-    """CLAUDE.md section 3. `tests`: no_new_failures | new_failures | none_found | not_readable | not_run."""
+    """CLAUDE.md section 3. `tests`: no_new_failures | new_failures | none_found | none_can_run |
+    not_readable | not_run."""
     if not applied or (strong and not script_passed):
         return "failed"
     if tests == "new_failures":

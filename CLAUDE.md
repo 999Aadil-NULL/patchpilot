@@ -278,3 +278,12 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   median on the check half. Full v1 or `v2` had all lines on 38 of 50, but that is two prompts of 6,000 tokens each.
 - Both halves of `dev100` have now been used for retrieval. A new retrieval idea has no untouched check set left in it.
 - `v2` inside the full pipeline (PLAN after retrieval) ran only in unit tests.
+- Bug fix for all modes, no flag (human decision, 2026-12-30): a related test file is run on the unpatched code before it is
+  used. It is dropped if no test in it passes there, if it has no tests, or if it does not finish; the next related file
+  takes its place, up to 10 drops. The reviewer sees the dropped files (`Attempt.dropped_tests`, `checks_run`). A file that
+  passes there without a readable result stays and is judged by its exit status. B1 and B2 ran without this.
+- That bug rejected no patch in B1 or B2: no attempt has a new failure from a file that cannot run. Related, also harmless
+  there: on django-14016 both picked files were helpers without tests, so the check passed with 0 tests compared.
+- The bug was not rare: `tests/gis_tests` ranks first for `django/db/models/expressions.py` and `fields/__init__.py`.
+- Found there, not fixed: the parser never sees the result of the last test of a sympy file when it passes (`ok   [OK]` on one
+  line). If a patch breaks only that test, it is not counted as a new failure.

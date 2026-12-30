@@ -295,6 +295,10 @@ did run to the candidates and emit `retrieval_mismatch`.
 **REFLECT, only when `HARNESS_REPRO=flip`:** it may not turn a failing test into a pass and may not
 rewrite the script. Its opinion is stored for the reviewer. With `v1`, REFLECT stays exactly as it is.
 
+**Test files that cannot run:** a related test file must have a test that passes on the unpatched code. If not, it is dropped,
+the next related file is taken, and the reviewer sees which files were dropped and why. If none is left, `checks_run` says
+`none_can_run`, and the label is the same as without related tests. This holds for every mode.
+
 **Result labels:** add `result_label` and `checks_run` to `RunState`, set by code as in `CLAUDE.md`
 section 3, and show them in the dashboard. "No related tests found" is its own state, not a pass. For `needs_review`,
 store the newly failing tests and show them with their output: the reviewer decides whether they expect the old
