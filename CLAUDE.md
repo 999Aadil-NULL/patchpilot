@@ -121,7 +121,7 @@ and the thinking mode in `run_config`.
 | S3 same-prompt patch test (GATE) | skipped | | moe35b failed its final check (`results/s1/moe35b-check.json`), so there is nothing to compare |
 | D1 retrieval v2 | todo | | |
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
-| D2b flipped reproduction, last version (GATE) | code frozen, test next | `git log --grep "^D2b:"` | Same flag `HARNESS_REPRO=flip`; replaces how D2 wrote scripts. 3 practice rounds on read issues, not evidence: see `results/d2b/practice.md` |
+| D2b flipped reproduction, last version (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2b:"` | 15 new dev issues (`data/dev15b.json`), one run. `flip`: 3 STRONG (2 good), 5 WEAK (1 good), 7 NONE. `v1`: 13 accepted, 2 good. Needed 4 good STRONG, so `flip` stays off and D1 is next. See `results/d2b/` |
 | D3 trace walk | todo | | |
 | D4 patch in steps | todo | | |
 | D5 before/after check | todo | | |
@@ -249,3 +249,9 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   not `v1`, so they count for `v1`. The reason is therefore 3 of 13 accepted `v1` scripts good, on 20 dev issues. The `v1`
   results of the D2b test are added to that count. Rule: `v1` scripts stay hint-only unless at least 3 in 4 accepted scripts
   are good over all these dev issues, the same bar as for STRONG.
+- D2b result: `flip` missed all three parts of the rule (2 good STRONG of 4 needed, 2 of 3 STRONG good, 2 good against 2 for
+  `v1`). Its final scripts showed the real bug on 8 of 15 issues against 3 for `v1`, but the model often cannot say exactly
+  what the right result is. The 15 issues of `data/dev15b.json` have now been read closely.
+- `v1` scripts over all dev issues so far: 5 of 26 accepted were good. They stay hint-only.
+- The official patch of sympy-15678 fixes only one of the two complaints in the issue, so a script about the other one fails
+  with it.
