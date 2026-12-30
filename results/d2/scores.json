@@ -1,0 +1,932 @@
+{
+ "p4-d2-v1": [
+  {
+   "instance_id": "django__django-12470",
+   "kind": "none",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "other_model_s": 31.1,
+   "repro_model_s": 17.8,
+   "repro_calls": 3,
+   "repro_clock_s": 21.0
+  },
+  {
+   "instance_id": "django__django-17051",
+   "kind": "accepted",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "from django.conf import settings\n\nsettings.configure(\n    DEBUG=True,\n    DATABASES={\n        \"default\": {\n            \"ENGINE\": \"django.db.backends.sqlite3\",\n            \"NAME\": \":memory:\",\n        }\n    },\n    INSTALLED_APPS=[\"repro_issue\"],\n    USE_TZ=False,\n)\nimport django\n\ndjango.setup()\n\nfrom django.db import models\n\nclass MyModel(models.Model):\n    name = models.CharField(max_length=100)\n    value = models.IntegerField(default=0)\n\n    class Meta:\n        app_label = \"repro_issue\"\n\nqs = MyModel.objects.bulk_create(\n    [MyModel(name=\"a\", value=1), MyModel(name=\"b\", value=2)],\n    update_conflicts=True,\n    update_fields=[\"value\"],\n    unique_fields=[\"name\"],\n)\n\n# The returned queryset must have primary keys set (documented contract).\nassert qs[0].pk is not None, \"bulk_create with update_conflicts=True did not return PKs\"\nassert qs[1].pk is not None, \"bulk_create with update_conflicts=True did not return PKs\"\n\n# The generated SQL must include a RETURNING clause for the update_conflicts case.\nsql = str(MyModel.objects.bulk_create(\n    [MyModel(name=\"c\", value=3)],\n    update_conflicts=True,\n    update_fields=[\"value\"],\n    unique_fields=[\"name\"],\n).query)\nassert \"RETURNING\" in sql, \"SQL did not include a RETURNING clause for update_conflicts\"\n\n# ignore_conflicts should still not return PKs (PostgreSQL does not return IDs for ignored rows).\ntry:\n    MyModel.objects.bulk_create(\n        [MyModel(name=\"d\", value=4)],\n        ignore_conflicts=True,\n    )\nexcept Exception:\n    pass\n\nprint(\"OK\")\n",
+   "sha": "559c2fcf8d93",
+   "other_model_s": 32.4,
+   "repro_model_s": 12.4,
+   "repro_calls": 1,
+   "repro_clock_s": 13.6,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 16, in <module>\n    django.setup()\n  File \"/testbed/django/__init__.py\", line 24, in setup\n    apps.populate(settings.INSTALLED_APPS)\n  File \"/testbed/django/apps/registry.py\", line 91, in populate\n    app_config = AppConfig.create(entry)\n                 ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/testbed/django/apps/config.py\", line 193, in create\n    import_module(entry)\n  File \"/opt/miniconda3/envs/testbed/lib/python3.11/importlib/__init__.py\", line 126, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<frozen importlib._bootstrap>\", line 1204, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 1176, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 1147, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 690, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 940, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 241, in _call_with_frames_removed\n  File \"/testbed/repro_issue.py\", line 3, in <module>\n    settings.configure(\n  File \"/testbed/django/conf/__init__.py\", line 121, in configure\n    raise RuntimeError(\"Settings already configured.\")\nRuntimeError: Settings already configured.",
+   "output_after": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 16, in <module>\n    django.setup()\n  File \"/testbed/django/__init__.py\", line 24, in setup\n    apps.populate(settings.INSTALLED_APPS)\n  File \"/testbed/django/apps/registry.py\", line 91, in populate\n    app_config = AppConfig.create(entry)\n                 ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/testbed/django/apps/config.py\", line 193, in create\n    import_module(entry)\n  File \"/opt/miniconda3/envs/testbed/lib/python3.11/importlib/__init__.py\", line 126, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<frozen importlib._bootstrap>\", line 1204, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 1176, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 1147, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 690, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 940, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 241, in _call_with_frames_removed\n  File \"/testbed/repro_issue.py\", line 3, in <module>\n    settings.configure(\n  File \"/testbed/django/conf/__init__.py\", line 121, in configure\n    raise RuntimeError(\"Settings already configured.\")\nRuntimeError: Settings already configured."
+  },
+  {
+   "instance_id": "django__django-12284",
+   "kind": "accepted",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "from django.conf import settings\n\nsettings.configure(\n    DEBUG=True,\n    DATABASES={\n        \"default\": {\n            \"ENGINE\": \"django.db.backends.sqlite3\",\n            \"NAME\": \":memory:\",\n        }\n    },\n    INSTALLED_APPS=[\"repro_issue\"],\n    USE_TZ=False,\n)\nimport django\ndjango.setup()\n\nfrom django.db import models\nfrom django.db.migrations.state import ProjectState\nfrom django.db.migrations.questioner import MigrationQuestioner\n\n\nclass A(models.Model):\n    foo_choice = [\n        (\"A\", \"output1\"),\n        (\"B\", \"output2\"),\n    ]\n    field_foo = models.CharField(max_length=254, choices=foo_choice)\n\n    class Meta:\n        abstract = True\n\n\nclass B(A):\n    foo_choice = [\n        (\"A\", \"output1\"),\n        (\"B\", \"output2\"),\n        (\"C\", \"output3\"),\n    ]\n    field_foo = models.CharField(max_length=254, choices=foo_choice)\n\n\nmodels.signals.model_ready.send(sender=B)\nB._meta.apps.register_model(\"default\", B())\n\nb = B(field_foo=\"C\")\nassert b.get_field_foo_display() == \"output3\", b.get_field_foo_display()\nassert B(field_foo=\"A\").get_field_foo_display() == \"output1\"\nassert B(field_foo=\"B\").get_field_foo_display() == \"output2\"\n\nfor model in (A, B):\n    field = ProjectState.get_field(model, \"field_foo\")\n    kwargs = field.deconstruct()[3]\n    if model._meta.abstract:\n        assert \"choices\" not in kwargs, \"abstract model should not emit choices: %r\" % kwargs\n    else:\n        assert kwargs.get(\"choices\") == B.foo_choice, kwargs.get(\"choices\")\n\nprint(\"OK\")\n",
+   "sha": "96c0b5216b12",
+   "other_model_s": 32.2,
+   "repro_model_s": 12.9,
+   "repro_calls": 1,
+   "repro_clock_s": 14.1,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"repro_issue.py\", line 15, in <module>\n    django.setup()\n  File \"/testbed/django/__init__.py\", line 24, in setup\n    apps.populate(settings.INSTALLED_APPS)\n  File \"/testbed/django/apps/registry.py\", line 91, in populate\n    app_config = AppConfig.create(entry)\n  File \"/testbed/django/apps/config.py\", line 90, in create\n    module = import_module(entry)\n  File \"/opt/miniconda3/envs/testbed/lib/python3.6/importlib/__init__.py\", line 126, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n  File \"<frozen importlib._bootstrap>\", line 994, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 971, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 955, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 665, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 678, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 219, in _call_with_frames_removed\n  File \"/testbed/repro_issue.py\", line 12, in <module>\n    USE_TZ=False,\n  File \"/testbed/django/conf/__init__.py\", line 105, in configure\n    raise RuntimeError('Settings already configured.')\nRuntimeError: Settings already configured.",
+   "output_after": "Traceback (most recent call last):\n  File \"repro_issue.py\", line 15, in <module>\n    django.setup()\n  File \"/testbed/django/__init__.py\", line 24, in setup\n    apps.populate(settings.INSTALLED_APPS)\n  File \"/testbed/django/apps/registry.py\", line 91, in populate\n    app_config = AppConfig.create(entry)\n  File \"/testbed/django/apps/config.py\", line 90, in create\n    module = import_module(entry)\n  File \"/opt/miniconda3/envs/testbed/lib/python3.6/importlib/__init__.py\", line 126, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n  File \"<frozen importlib._bootstrap>\", line 994, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 971, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 955, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 665, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 678, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 219, in _call_with_frames_removed\n  File \"/testbed/repro_issue.py\", line 12, in <module>\n    USE_TZ=False,\n  File \"/testbed/django/conf/__init__.py\", line 105, in configure\n    raise RuntimeError('Settings already configured.')\nRuntimeError: Settings already configured."
+  },
+  {
+   "instance_id": "django__django-11019",
+   "kind": "accepted",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "from django import forms\nfrom django.forms.widgets import MediaOrderConflictWarning\nfrom django.conf import settings\n\nsettings.configure(\n    DEBUG=True,\n    USE_TZ=False,\n    INSTALLED_APPS=[],\n    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},\n)\nimport django\ndjango.setup()\n\n\nclass ColorPicker(forms.Widget):\n    class Media:\n        js = ['color-picker.js']\n\n\nclass SimpleTextWidget(forms.Widget):\n    class Media:\n        js = ['text-editor.js']\n\n\nclass FancyTextWidget(forms.Widget):\n    class Media:\n        js = ['text-editor.js', 'text-editor-extras.js', 'color-picker.js']\n\n\nclass MyForm(forms.Form):\n    background_color = forms.CharField(widget=ColorPicker())\n    intro = forms.CharField(widget=SimpleTextWidget())\n    body = forms.CharField(widget=FancyTextWidget())\n\n\ndef main():\n    # The media should resolve without a spurious conflict warning.\n    try:\n        media = MyForm().media\n    except MediaOrderConflictWarning:\n        raise AssertionError(\n            'MediaOrderConflictWarning raised for an acyclic media graph; '\n            'the pairwise conflict detector is producing a spurious warning'\n        )\n\n    expected = ['text-editor.js', 'text-editor-extras.js', 'color-picker.js']\n    if media.js != expected:\n        raise AssertionError(\n            'Expected js order %r, got %r' % (expected, media.js)\n        )\n\n    # A genuine circular dependency must still be detected.\n    class CycleWidget(forms.Widget):\n        class Media:\n            js = ['a.js', 'b.js']\n\n    class ReverseCycleWidget(forms.Widget):\n        class Media:\n            js = ['b.js', 'a.js']\n\n    class CycleForm(forms.Form):\n        a = forms.CharField(widget=CycleWidget())\n        b = forms.CharField(widget=ReverseCycleWidget())\n\n    try:\n        CycleForm().media\n        raise AssertionError(\n            'Expected MediaOrderConflictWarning for a genuine media cycle'\n        )\n    except MediaOrderConflictWarning:\n        pass\n\n    print('OK')\n\n\nmain()\n",
+   "sha": "bf25e2eedb86",
+   "other_model_s": 26.3,
+   "repro_model_s": 12.7,
+   "repro_calls": 1,
+   "repro_clock_s": 15.5,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"repro_issue.py\", line 76, in <module>\n    main()\n  File \"repro_issue.py\", line 47, in main\n    if media.js != expected:\nAttributeError: 'Media' object has no attribute 'js'",
+   "output_after": "Traceback (most recent call last):\n  File \"repro_issue.py\", line 76, in <module>\n    main()\n  File \"repro_issue.py\", line 47, in main\n    if media.js != expected:\nAttributeError: 'Media' object has no attribute 'js'"
+  },
+  {
+   "instance_id": "sympy__sympy-18057",
+   "kind": "accepted",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "import sympy\nfrom sympy import Symbol\n\n# Reproduce the bug: comparing a Symbol to a custom object whose repr is 'x.y'\n# should not trigger eval of the repr and must not raise.\nclass C:\n    def __repr__(self):\n        return 'x.y'\n\nsymbol = Symbol('x')\n\n# The buggy version raises AttributeError; the fixed version returns False.\ntry:\n    result = symbol == C()\nexcept Exception as e:  # noqa: BLE001\n    raise AssertionError(\n        \"Comparing Symbol to a custom repr object raised %r; \"\n        \"expected False\" % type(e).__name__\n    )\n\nif result is not False:\n    raise AssertionError(\n        \"Symbol('x') == C() returned %r; expected False\" % (result,)\n    )\n\n# The repr 'x.y' must not be treated as an attribute access on the symbol.\nif symbol == 'x.y':\n    raise AssertionError(\"Symbol('x') incorrectly equals 'x.y'\")\n\n# A custom object whose repr is exactly the symbol's name must NOT compare\n# equal to the symbol.\nclass D:\n    def __repr__(self):\n        return 'x'\n\nif symbol == D():\n    raise AssertionError(\"Symbol('x') incorrectly equals a repr 'x' object\")\n\n# Basic functionality must still work.\nassert Symbol('x') != D()\nassert Symbol('x') != 'x.y'\nassert sympify('x') is Symbol('x')\nassert sympify(2) == sympy.Integer(2)\n\nprint('OK')\n",
+   "sha": "c8b04c00743e",
+   "other_model_s": 30.8,
+   "repro_model_s": 10.8,
+   "repro_calls": 1,
+   "repro_clock_s": 12.7,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 16, in <module>\n    raise AssertionError(\nAssertionError: Comparing Symbol to a custom repr object raised 'AttributeError'; expected False",
+   "output_after": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 42, in <module>\n    assert sympify('x') is Symbol('x')\nNameError: name 'sympify' is not defined"
+  },
+  {
+   "instance_id": "django__django-15202",
+   "kind": "none",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "other_model_s": 23.6,
+   "repro_model_s": 14.0,
+   "repro_calls": 3,
+   "repro_clock_s": 18.2
+  },
+  {
+   "instance_id": "django__django-15851",
+   "kind": "accepted",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "import django\nfrom django.conf import settings\n\nsettings.configure(\n    INSTALLED_APPS=[],\n    DATABASES={\n        \"default\": {\n            \"ENGINE\": \"django.db.backends.postgresql\",\n            \"NAME\": \"some_database\",\n            \"HOST\": \"localhost\",\n            \"PORT\": \"5432\",\n            \"USER\": \"postgres\",\n        }\n    },\n)\ndjango.setup()\n\nfrom django.db.backends.postgresql.client import DatabaseClient\n\nparameters = [\"-c\", \"select * from some_table;\"]\n\n# The extra parameters must be able to appear *before* the dbname in the\n# generated argument list (psql requires options before the database name).\n# We do this by monkeypatching the private settings lookup so that the\n# connection returns our parameters as the `parameters` argument to\n# settings_to_cmd_args_env, and then inspecting the resulting args ordering.\nimport os\n\nos.environ[\"DJANGO_SETTINGS_MODULE\"] = \"repro_issue\"\nimport importlib\nimport repro_issue\n\n# Reconfigure settings with the module so runshell path is exercised.\nimportlib.reload(repro_issue)\n\nsettings.configure(\n    INSTALLED_APPS=[],\n    DATABASES={\n        \"default\": {\n            \"ENGINE\": \"django.db.backends.postgresql\",\n            \"NAME\": \"some_database\",\n            \"HOST\": \"localhost\",\n            \"PORT\": \"5432\",\n            \"USER\": \"postgres\",\n        }\n    },\n)\ndjango.setup()\n\nfrom django.db.backends.postgresql.client import DatabaseClient as PGClient\n\n# Test the PostgreSQL backend ordering directly.\nargs, env = PGClient.settings_to_cmd_args_env(\n    {\n        \"ENGINE\": \"django.db.backends.postgresql\",\n        \"NAME\": \"some_database\",\n        \"HOST\": \"localhost\",\n        \"PORT\": \"5432\",\n        \"USER\": \"postgres\",\n        \"OPTIONS\": {},\n    },\n    parameters=[\"-c\", \"select * from some_table;\"],\n)\n\n# Without extra parameters the dbname is the last token.\nassert args[-1] == \"some_database\", args\n\n# With extra parameters, the fixed behaviour places them before the dbname.\nargs_fixed, _ = PGClient.settings_to_cmd_args_env(\n    {\n        \"ENGINE\": \"django.db.backends.postgresql\",\n        \"NAME\": \"some_database\",\n        \"HOST\": \"localhost\",\n        \"PORT\": \"5432\",\n        \"USER\": \"postgres\",\n        \"OPTIONS\": {},\n    },\n    parameters=[\"-c\", \"select * from some_table;\"],\n)\n\n# The buggy version appends parameters after the dbname, so the last token\n# would be one of the parameters (e.g. \"select * from some_table;\").\nassert args_fixed[-1] == \"some_database\", args_fixed\nassert \"-c\" in args_fixed\nassert args_fixed.index(\"-c\") < args_fixed.index(\"some_database\")\nprint(\"OK\")\n",
+   "sha": "9c7312560d48",
+   "other_model_s": 35.2,
+   "repro_model_s": 15.8,
+   "repro_calls": 1,
+   "repro_clock_s": 18.4,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 31, in <module>\n    import repro_issue\n  File \"/testbed/repro_issue.py\", line 4, in <module>\n    settings.configure(\n  File \"/testbed/django/conf/__init__.py\", line 129, in configure\n    raise RuntimeError(\"Settings already configured.\")\nRuntimeError: Settings already configured.",
+   "output_after": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 31, in <module>\n    import repro_issue\n  File \"/testbed/repro_issue.py\", line 4, in <module>\n    settings.configure(\n  File \"/testbed/django/conf/__init__.py\", line 129, in configure\n    raise RuntimeError(\"Settings already configured.\")\nRuntimeError: Settings already configured."
+  },
+  {
+   "instance_id": "sympy__sympy-16281",
+   "kind": "accepted",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "from sympy import pprint, Product, oo, Symbol\nfrom sympy.printing.pretty.pretty import PrettyPrinter\n\nn = Symbol('n')\n\ndef product_str(expr, use_unicode):\n    s = str(pprint(expr, use_unicode=use_unicode))\n    # Detect the trailing empty line below the horizontal bar.\n    # Split into non-empty lines; the last non-empty line should be a\n    # horizontal bar (line of '-' for unicode or '_' for ascii).\n    lines = [ln for ln in s.split('\\n') if ln.strip() != '']\n    assert lines, \"Empty output\"\n    last = lines[-1]\n    assert last.strip(), \"Last non-empty line has trailing whitespace: %r\" % last\n    return s\n\n# 1. Unicode Product\np1 = str(pprint(Product(1, (n, 1, oo))))\nassert '\\n\\n' not in p1, \"Unicode Product has a blank line: %r\" % p1\nlast = [ln for ln in p1.split('\\n') if ln.strip()][-1]\nassert last.strip() == '-', \"Unicode bottom bar should be '-' but is %r\" % last\n\n# 2. ASCII Product\np2 = str(pprint(Product(1, (n, 1, oo)), use_unicode=False))\nassert '\\n\\n' not in p2, \"ASCII Product has a blank line: %r\" % p2\nlast = [ln for ln in p2.split('\\n') if ln.strip()][-1]\nassert last.strip() == '_', \"ASCII bottom bar should be '_' but is %r\" % last\n\n# 3. Symmetry / no trailing whitespace in every line\nfor expr, use_unicode in [\n    (Product(1, (n, 1, oo)), True),\n    (Product(1, (n, 1, oo)), False),\n    (Product(1/n, (n, 1, oo)), True),\n    (Product(1/n, (n, 1, oo)), False),\n    (Product(1/n**2, (n, 1, oo)), True),\n    (Product(1/n**2, (n, 1, oo)), False),\n]:\n    s = str(pprint(expr, use_unicode=use_unicode))\n    for ln in s.split('\\n'):\n        assert ln == ln.rstrip(), \"Trailing whitespace in line %r\" % ln\n\n# 4. The product column should be reasonably skinnier than the full width.\n#    The top bar for Product(1, (n,1,oo)) should not be as wide as the whole\n#    expression (which would make it look fat).\ns = str(pprint(Product(1/n**2, (n, 1, oo))))\ntop = [ln for ln in s.split('\\n') if ln.strip()][-1]\n# top bar is the last line; ensure it is not equal to the widest content line\nwidths = [len(ln) for ln in s.split('\\n')]\nmax_content = max(w for w in widths if w > 0)\nassert len(top) < max_content, \"Product top bar %r too wide (%d) vs content %d\" % (top, len(top), max_content)\n\n# 5. Sanity: Sum still prints (no regression)\nfrom sympy import Sum\nss = str(pprint(Sum(1/n, (n, 1, oo))))\nassert 'sum' in ss.lower() or '\u2211' in ss, \"Sum pretty output changed: %r\" % ss\n\nprint('OK')\n",
+   "sha": "a7bc7b4d89ec",
+   "other_model_s": 35.2,
+   "repro_model_s": 20.3,
+   "repro_calls": 1,
+   "repro_clock_s": 23.9,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 21, in <module>\n    assert last.strip() == '-', \"Unicode bottom bar should be '-' but is %r\" % last\nAssertionError: Unicode bottom bar should be '-' but is 'None'",
+   "output_after": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 21, in <module>\n    assert last.strip() == '-', \"Unicode bottom bar should be '-' but is %r\" % last\nAssertionError: Unicode bottom bar should be '-' but is 'None'"
+  },
+  {
+   "instance_id": "django__django-13321",
+   "kind": "none",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "other_model_s": 26.9,
+   "repro_model_s": 18.8,
+   "repro_calls": 3,
+   "repro_clock_s": 23.0
+  },
+  {
+   "instance_id": "django__django-15388",
+   "kind": "none",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "other_model_s": 25.3,
+   "repro_model_s": 35.4,
+   "repro_calls": 3,
+   "repro_clock_s": 39.2
+  },
+  {
+   "instance_id": "sympy__sympy-13471",
+   "kind": "accepted",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "import pickle\nfrom sympy import Float, S\n\n# Emulate the Python-2 pickle stream: the stored Float repr uses a trailing 'L'\n# (as repr(1.0) == '1.0L' did on Python 2), which Python 3's int() cannot parse.\npy2_float_repr = repr(1.0) + 'L'   # e.g. '1.0L'\nstream = pickle.dumps(py2_float_repr)\n\nresult = pickle.loads(stream)\nassert isinstance(result, Float), 'expected a Float, got %r' % (result,)\nassert result == 1.0, 'expected 1.0, got %r' % (result,)\n\n# Sanity: normal Python-3 pickle round-trip must still work.\nassert pickle.loads(pickle.dumps(Float(1.0))) == 1.0\n\nprint('OK')\n",
+   "sha": "299cc2998b1f",
+   "other_model_s": 30.1,
+   "repro_model_s": 8.3,
+   "repro_calls": 1,
+   "repro_clock_s": 11.6,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 10, in <module>\n    assert isinstance(result, Float), 'expected a Float, got %r' % (result,)\nAssertionError: expected a Float, got '1.0L'",
+   "output_after": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 10, in <module>\n    assert isinstance(result, Float), 'expected a Float, got %r' % (result,)\nAssertionError: expected a Float, got '1.0L'"
+  },
+  {
+   "instance_id": "django__django-13315",
+   "kind": "accepted",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "import os\nimport django\nfrom django.conf import settings\n\nif not settings.configured:\n    settings.configure(\n        DEBUG=True,\n        DATABASES={\n            'default': {\n                'ENGINE': 'django.db.backends.sqlite3',\n                'NAME': ':memory:',\n            }\n        },\n        INSTALLED_APPS=[],\n        USE_TZ=True,\n        SECRET_KEY='test-secret-key',\n    )\ndjango.setup()\n\nfrom django.db import models, connection\nfrom django.forms import ModelChoiceField\n\n\ncreated = False\n\n\ndef ensure_schema():\n    global created\n    if created:\n        return\n    with connection.schema_editor() as editor:\n        editor.create_model(Region)\n        editor.create_model(County)\n        editor.create_model(State)\n    created = True\n\n\nRegion = models.Model(\n    id=models.AutoField(primary_key=True),\n    name=models.CharField(max_length=100),\n)\n\nCounty = models.Model(\n    id=models.AutoField(primary_key=True),\n    name=models.CharField(max_length=100),\n    region=models.ForeignKey(Region, on_delete=models.CASCADE, related_name='counties'),\n)\n\nState = models.Model(\n    id=models.AutoField(primary_key=True),\n    name=models.CharField(max_length=100),\n    county=models.ForeignKey(County, on_delete=models.CASCADE, related_name='states'),\n)\n\n\ndef make_data():\n    r = Region.objects.create(name='R')\n    c = County.objects.create(name='C', region=r)\n    State.objects.create(name='S', county=c)\n    return r, c\n\n\ndef run():\n    ensure_schema()\n    r, c = make_data()\n    field = models.ForeignKey(Region, on_delete=models.CASCADE, related_name='states')\n    field.limit_choices_to = models.Q(county__region=Region.objects.get(pk=r.pk.id))\n    fieldform = ModelChoiceField(field)\n    choices = list(fieldform.choices)\n    values = [choice[0] for choice in choices if choice[0] is not None]\n    dupes = values.count(r.pk)\n    if dupes > 1:\n        raise AssertionError(\n            'Expected the FK value %s to appear exactly once, but it appears %d times '\n            'in the choices rendered for limit_choices_to Q object' % (r.pk, dupes)\n        )\n    print('OK')\n\n\nrun()\n",
+   "sha": "f62cf2085b20",
+   "other_model_s": 22.1,
+   "repro_model_s": 25.9,
+   "repro_calls": 2,
+   "repro_clock_s": 29.3,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"repro_issue.py\", line 40, in <module>\n    name=models.CharField(max_length=100),\n  File \"/testbed/django/db/models/base.py\", line 409, in __init__\n    opts = self._meta\nAttributeError: 'Model' object has no attribute '_meta'",
+   "output_after": "Traceback (most recent call last):\n  File \"repro_issue.py\", line 40, in <module>\n    name=models.CharField(max_length=100),\n  File \"/testbed/django/db/models/base.py\", line 409, in __init__\n    opts = self._meta\nAttributeError: 'Model' object has no attribute '_meta'"
+  },
+  {
+   "instance_id": "django__django-14672",
+   "kind": "accepted",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "import django\nfrom django.conf import settings\n\nif not settings.configured:\n    settings.configure(\n        DEBUG=True,\n        DATABASES={\"default\": {\"ENGINE\": \"django.db.backends.sqlite3\", \"NAME\": \":memory:\"}},\n        INSTALLED_APPS=[\n            \"django.contrib.contenttypes\",\n            \"django.contrib.auth\",\n            \"repro_issue\",\n        ],\n        USE_TZ=True,\n    )\n    django.setup()\n\nimport sys\nimport types\nimport django.db.models as models\n\napp = types.ModuleType(\"repro_issue\")\nmod = types.ModuleType(\"repro_issue.models\")\napp.models = mod\nsys.modules[\"repro_issue\"] = app\nsys.modules[\"repro_issue.models\"] = mod\n\n\nclass Parent(models.Model):\n    name = models.CharField(max_length=256)\n\n    class Meta:\n        app_label = \"repro_issue\"\n\n\nclass ProxyParent(Parent):\n    class Meta:\n        proxy = True\n        app_label = \"repro_issue\"\n\n\nclass Child(models.Model):\n    parent = models.ForeignKey(Parent, on_delete=models.CASCADE)\n    many_to_many_field = models.ManyToManyField(\n        to=Parent,\n        through=\"ManyToManyModel\",\n        through_fields=[\"child\", \"parent\"],\n        related_name=\"something\",\n    )\n\n    class Meta:\n        app_label = \"repro_issue\"\n\n\nclass ManyToManyModel(models.Model):\n    parent = models.ForeignKey(Parent, on_delete=models.CASCADE, related_name=\"+\")\n    child = models.ForeignKey(Child, on_delete=models.CASCADE, related_name=\"+\")\n    second_child = models.ForeignKey(Child, on_delete=models.CASCADE, null=True, default=None)\n\n    class Meta:\n        app_label = \"repro_issue\"\n\n\ndjango.setup()\n\nfrom django.core.management import call_command\n\ntry:\n    call_command(\"check\")\nexcept TypeError as exc:\n    raise AssertionError(\"check() raised TypeError (bug not fixed): %s\" % exc)\n\nrel = Child._meta.get_field(\"many_to_many_field\").remote_field\nidentity = rel.identity\nthrough_fields_elem = identity[8]  # self.through_fields element\nassert hash(through_fields_elem) is not None, \"through_fields element is not hashable\"\nassert hash(rel) is not None, \"hash(rel) failed\"\n\nprint(\"OK\")\n",
+   "sha": "66cb7ab89ed1",
+   "other_model_s": 32.4,
+   "repro_model_s": 14.5,
+   "repro_calls": 1,
+   "repro_clock_s": 17.1,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "ceback (most recent call last):\n  File \"repro_issue.py\", line 15, in <module>\n    django.setup()\n  File \"/testbed/django/__init__.py\", line 24, in setup\n    apps.populate(settings.INSTALLED_APPS)\n  File \"/testbed/django/apps/registry.py\", line 91, in populate\n    app_config = AppConfig.create(entry)\n  File \"/testbed/django/apps/config.py\", line 223, in create\n    import_module(entry)\n  File \"/opt/miniconda3/envs/testbed/lib/python3.8/importlib/__init__.py\", line 127, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n  File \"<frozen importlib._bootstrap>\", line 1014, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 991, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 975, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 671, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 843, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 219, in _call_with_frames_removed\n  File \"/testbed/repro_issue.py\", line 28, in <module>\n    class Parent(models.Model):\n  File \"/testbed/django/db/models/base.py\", line 108, in __new__\n    app_config = apps.get_containing_app_config(module)\n  File \"/testbed/django/apps/registry.py\", line 253, in get_containing_app_config\n    self.check_apps_ready()\n  File \"/testbed/django/apps/registry.py\", line 136, in check_apps_ready\n    raise AppRegistryNotReady(\"Apps aren't loaded yet.\")\ndjango.core.exceptions.AppRegistryNotReady: Apps aren't loaded yet.",
+   "output_after": "ceback (most recent call last):\n  File \"repro_issue.py\", line 15, in <module>\n    django.setup()\n  File \"/testbed/django/__init__.py\", line 24, in setup\n    apps.populate(settings.INSTALLED_APPS)\n  File \"/testbed/django/apps/registry.py\", line 91, in populate\n    app_config = AppConfig.create(entry)\n  File \"/testbed/django/apps/config.py\", line 223, in create\n    import_module(entry)\n  File \"/opt/miniconda3/envs/testbed/lib/python3.8/importlib/__init__.py\", line 127, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n  File \"<frozen importlib._bootstrap>\", line 1014, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 991, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 975, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 671, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 843, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 219, in _call_with_frames_removed\n  File \"/testbed/repro_issue.py\", line 28, in <module>\n    class Parent(models.Model):\n  File \"/testbed/django/db/models/base.py\", line 108, in __new__\n    app_config = apps.get_containing_app_config(module)\n  File \"/testbed/django/apps/registry.py\", line 253, in get_containing_app_config\n    self.check_apps_ready()\n  File \"/testbed/django/apps/registry.py\", line 136, in check_apps_ready\n    raise AppRegistryNotReady(\"Apps aren't loaded yet.\")\ndjango.core.exceptions.AppRegistryNotReady: Apps aren't loaded yet."
+  },
+  {
+   "instance_id": "django__django-14730",
+   "kind": "none",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "other_model_s": 33.2,
+   "repro_model_s": 25.2,
+   "repro_calls": 3,
+   "repro_clock_s": 29.1
+  },
+  {
+   "instance_id": "sympy__sympy-19254",
+   "kind": "none",
+   "grade": "",
+   "failure_reason": "",
+   "tries": [],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "other_model_s": 32.1,
+   "repro_model_s": 45.4,
+   "repro_calls": 3,
+   "repro_clock_s": 50.8
+  }
+ ],
+ "p4-d2-flip": [
+  {
+   "instance_id": "django__django-12470",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 23, in <module>\n    got = Child._meta._get_ordering()\nAttributeError: 'Options' object has no attribute '_get_ordering'",
+     "buggy": "[]",
+     "expected": "['-pk']",
+     "blind_answer": "",
+     "quote": "class Parent(models.Model):\n    class Meta:\n        app_label = 'demo'\n        ordering = ['-pk']",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 18, in <module>\n    class Child(Parent):\n  File \"/testbed/django/db/models/base.py\", line 116, in __new__\n    \"INSTALLED_APPS.\" % (",
+     "buggy": "['pk']",
+     "expected": "['-pk']",
+     "blind_answer": "",
+     "quote": "Querying the Child class results in the following: ORDER BY \"myapp_parent\".\"id\" ASC",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 18, in <module>\n    class Child(Parent):\n  File \"/testbed/django/db/models/base.py\", line 116, in __new__\n    \"INSTALLED_APPS.\" % (",
+     "buggy": "['pk']",
+     "expected": "['-pk']",
+     "blind_answer": "",
+     "quote": "Querying the Child class results in the following: ORDER BY \"myapp_parent\".\"id\" ASC",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 117.9,
+   "repro_calls": 3,
+   "repro_clock_s": 127.0
+  },
+  {
+   "instance_id": "django__django-17051",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      0
+     ],
+     "reason": "missing in your reply: BODY, BUGGY, EXPECTED, QUOTE",
+     "buggy": "",
+     "expected": "",
+     "blind_answer": "",
+     "quote": "",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is [None, None], not your BUGGY value. If that value shows the bug, use it as BUGGY and write EXPECTED in the same form. If it does not, BODY does not trigger the bug: change BODY",
+     "buggy": "[]",
+     "expected": "[1, 2]",
+     "blind_answer": "",
+     "quote": "Currently, when using bulk_create with a conflict handling flag turned on (e.g. ignore_conflicts or update_conflicts), the primary keys are not set in the returned queryset, as documented in bulk_create.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is [None, None], not your BUGGY value. If that value shows the bug, use it as BUGGY and write EXPECTED in the same form. If it does not, BODY does not trigger the bug: change BODY",
+     "buggy": "[]",
+     "expected": "[1, 2]",
+     "blind_answer": "",
+     "quote": "Currently, when using bulk_create with a conflict handling flag turned on (e.g. ignore_conflicts or update_conflicts), the primary keys are not set in the returned queryset, as documented in bulk_create.",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 22.3,
+   "repro_calls": 3,
+   "repro_clock_s": 25.9
+  },
+  {
+   "instance_id": "django__django-12284",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      0
+     ],
+     "reason": "missing in your reply: BUGGY, EXPECTED, QUOTE",
+     "buggy": "",
+     "expected": "",
+     "blind_answer": "",
+     "quote": "",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is [('', '---------'), ('A', 'output1'), ('B', 'output2'), ('C', 'output3')], not your BUGGY value. If that value shows the bug, use it as BUGGY and write EXPECTED in the same form. If it does not, BODY does not trigger the bug: change BODY",
+     "buggy": "['(\"\", \"--\")', ('A', 'output1'), ('B', 'output2')]",
+     "expected": "['(\"\", \"--\")', ('A', 'output1'), ('B', 'output2'), ('C', 'output3')]",
+     "blind_answer": "",
+     "quote": "but for value \"C\" the method returns \"C\" and not \"output3\" which is the expected behaviour",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 27, in <module>\n    got = field.get_FOO_display('C')\nAttributeError: 'CharField' object has no attribute 'get_FOO_display'",
+     "buggy": "'C'",
+     "expected": "'output3'",
+     "blind_answer": "",
+     "quote": "but for value \"C\" the method returns \"C\" and not \"output3\" which is the expected behaviour",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 119.2,
+   "repro_calls": 3,
+   "repro_clock_s": 127.4
+  },
+  {
+   "instance_id": "django__django-11019",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 19, in <module>\n    got = MyForm().media.js\n  File \"/testbed/django/forms/forms.py\", line 80, in __init__\n    self.label_suffix = l",
+     "buggy": "['text-editor-extras.js', 'color-picker.js', 'text-editor.js']",
+     "expected": "['text-editor.js', 'text-editor-extras.js', 'color-picker.js']",
+     "blind_answer": "",
+     "quote": "Django should be able to resolve the JS files for the final form into the order text-editor.js, text-editor-extras.js, color-picker.js.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 22, in <module>\n    got = MyForm().media.js\n  File \"/testbed/django/forms/forms.py\", line 80, in __init__\n    self.label_suffix = l",
+     "buggy": "['text-editor-extras.js', 'color-picker.js', 'text-editor.js']",
+     "expected": "['text-editor.js', 'text-editor-extras.js', 'color-picker.js']",
+     "blind_answer": "",
+     "quote": "Django should be able to resolve the JS files for the final form into the order text-editor.js, text-editor-extras.js, color-picker.js.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 22, in <module>\n    got = list(MyForm().media.js)\n  File \"/testbed/django/forms/forms.py\", line 80, in __init__\n    self.label_suff",
+     "buggy": "'MediaOrderConflictWarning raised'",
+     "expected": "['text-editor.js', 'text-editor-extras.js', 'color-picker.js']",
+     "blind_answer": "",
+     "quote": "Django should be able to resolve the JS files for the final form into the order text-editor.js, text-editor-extras.js, color-picker.js.",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 20.3,
+   "repro_calls": 3,
+   "repro_clock_s": 23.9
+  },
+  {
+   "instance_id": "sympy__sympy-18057",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      5,
+      6
+     ],
+     "reason": "QUOTE is not in the issue text; copy one sentence exactly; a second reading of the issue did not give the same EXPECTED value; check what the issue really asks for",
+     "buggy": "'AttributeError'",
+     "expected": "'False'",
+     "blind_answer": "'no error'",
+     "quote": "sympy.Symbol('x') == C() does not raise; it returns False (and C() == sympy.Symbol('x') likewise does not raise).",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      5,
+      6
+     ],
+     "reason": "QUOTE is not in the issue text; copy one sentence exactly; a second reading of the issue did not give the same EXPECTED value; check what the issue really asks for",
+     "buggy": "'AttributeError'",
+     "expected": "'False'",
+     "blind_answer": "'no error'",
+     "quote": "sympy.Symbol('x') == C() does not raise; it returns False (and C() == sympy.Symbol('x') likewise does not raise).",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      5,
+      6
+     ],
+     "reason": "QUOTE is not in the issue text; copy one sentence exactly; a second reading of the issue did not give the same EXPECTED value; check what the issue really asks for",
+     "buggy": "'AttributeError'",
+     "expected": "'False'",
+     "blind_answer": "'no error'",
+     "quote": "sympy.Symbol('x') == C() does not raise; it returns False (and C() == sympy.Symbol('x') likewise does not raise).",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 16.7,
+   "repro_calls": 6,
+   "repro_clock_s": 26.2
+  },
+  {
+   "instance_id": "django__django-15202",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is already 'ValidationError', which is your EXPECTED value. So BODY does not trigger the bug. Change BODY to follow the issue more closely",
+     "buggy": "'ValueError'",
+     "expected": "'ValidationError'",
+     "blind_answer": "",
+     "quote": "forms.URLField().clean('////]@N.AN') raises ValidationError instead of ValueError.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is already 'ValidationError', which is your EXPECTED value. So BODY does not trigger the bug. Change BODY to follow the issue more closely",
+     "buggy": "'ValueError'",
+     "expected": "'ValidationError'",
+     "blind_answer": "",
+     "quote": "forms.URLField().clean('////]@N.AN') raises ValidationError instead of ValueError.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is already 'ValidationError', which is your EXPECTED value. So BODY does not trigger the bug. Change BODY to follow the issue more closely",
+     "buggy": "'ValueError'",
+     "expected": "'ValidationError'",
+     "blind_answer": "",
+     "quote": "forms.URLField().clean('////]@N.AN') raises ValidationError instead of ValueError.",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 14.2,
+   "repro_calls": 3,
+   "repro_clock_s": 16.7
+  },
+  {
+   "instance_id": "django__django-15851",
+   "kind": "weak",
+   "grade": "WEAK",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nbootstrap._gcd_import(name[level:], package, level)\n  File \"<frozen importlib._bootstrap>\", line 1030, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 1007, in _find_and_load\n  File \"<",
+     "buggy": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', 'some_database', '-c', 'select * from some_table;']",
+     "expected": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', '-c', 'select * from some_table;', 'some_database']",
+     "blind_answer": "",
+     "quote": "It appears the args list just need to be constructed in the proper order, leaving the database name for the end of the args list.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      6
+     ],
+     "reason": "a second reading of the issue did not give the same EXPECTED value; check what the issue really asks for",
+     "buggy": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', 'some_database', '-c', 'select * from some_table;']",
+     "expected": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', '-c', 'select * from some_table;', 'some_database']",
+     "blind_answer": "'-c'",
+     "quote": "It appears the args list just need to be constructed in the proper order, leaving the database name for the end of the args list.",
+     "grade": "WEAK"
+    }
+   ],
+   "script": "from django.conf import settings\nsettings.configure(\n    INSTALLED_APPS=['django.contrib.contenttypes', 'django.contrib.auth'],\n    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},\n)\nimport django\ndjango.setup()\nfrom django.db.backends.postgresql.client import DatabaseClient\nINPUT = ['-c', 'select * from some_table;']  # INPUT\ngot = DatabaseClient.settings_to_cmd_args_env(\n    dict(\n        NAME='some_database',\n        HOST='localhost',\n        PORT='5432',\n        USER='postgres',\n        OPTIONS={},\n    ),\n    INPUT,\n)[0]\nassert got == ['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', '-c', 'select * from some_table;', 'some_database'], repr(got)  # CHECK\n",
+   "sha": "98dcd779589e",
+   "repro_model_s": 23.2,
+   "repro_calls": 3,
+   "repro_clock_s": 26.3,
+   "fails_before": true,
+   "passes_after": true,
+   "good": true,
+   "output_before": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 20, in <module>\n    assert got == ['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', '-c', 'select * from some_table;', 'some_database'], repr(got)  # CHECK\nAssertionError: ['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', 'some_database', '-c', 'select * from some_table;']",
+   "output_after": ""
+  },
+  {
+   "instance_id": "sympy__sympy-16281",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is None, not your BUGGY value. If that value shows the bug, use it as BUGGY and write EXPECTED in the same form. If it does not, BODY does not trigger the bug: change BODY",
+     "buggy": "'  \u221e\\n\u252c\u2500\u2500\u2500\u252c\\n\u2502   \u2502 1\\n\u2502   \u2502\\nn = 1'",
+     "expected": "'  \u221e\\n\u2500\u252c\u2500\u2500\u2500\u2500\u2500\u252c\u2500\\n \u2502     \u2502  1\\n \u2502     \u2502  \u2500\u2500\\n \u2502     \u2502   2\\n \u2502     \u2502  n\\n  n = 1'",
+     "blind_answer": "",
+     "quote": "Why is there always an empty line at the bottom of the \u220f? Keeping everything below the horizontal line is good, but the bottom looks asymmetric, and it makes the \u220f bigger than it needs to be.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\n\u221e    \n\u252c\u2500\u2500\u2500\u252c  \n\u2502   \u2502 1\n\u2502   \u2502  \nn = 1  \n\nTraceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 4, in <module>\n    got = '\\n'.join(out)\nTypeError: can only join an iterable",
+     "buggy": "'  \u221e\\n\u252c\u2500\u2500\u2500\u252c\\n\u2502   \u2502 1\\n\u2502   \u2502\\nn = 1'",
+     "expected": "'  \u221e\\n\u2500\u252c\u2500\u2500\u2500\u2500\u2500\u252c\u2500\\n \u2502     \u2502  1\\n \u2502     \u2502  \u2500\u2500\\n \u2502     \u2502   2\\n \u2502     \u2502  n\\n  n = 1'",
+     "blind_answer": "",
+     "quote": "That's still almost twice as wide as the equivalent Sum, but if you make it much skinnier it starts to look bad.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\n\u221e    \n\u252c\u2500\u2500\u2500\u252c  \n\u2502   \u2502 1\n\u2502   \u2502  \nn = 1  \n\nTraceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 3, in <module>\n    out = pprint(Product(1, (n, 1, oo))).lines()\nAttributeError: 'No",
+     "buggy": "'  \u221e\\n\u252c\u2500\u2500\u2500\u252c\\n\u2502   \u2502 1\\n\u2502   \u2502\\nn = 1'",
+     "expected": "'  \u221e\\n\u2500\u252c\u2500\u2500\u2500\u2500\u2500\u252c\u2500\\n \u2502     \u2502  1\\n \u2502     \u2502  \u2500\u2500\\n \u2502     \u2502   2\\n \u2502     \u2502  n\\n  n = 1'",
+     "blind_answer": "",
+     "quote": "That's still almost twice as wide as the equivalent Sum, but if you make it much skinnier it starts to look bad.",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 16.4,
+   "repro_calls": 3,
+   "repro_clock_s": 19.9
+  },
+  {
+   "instance_id": "django__django-13321",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is 'Error', not your BUGGY value. If that value shows the bug, use it as BUGGY and write EXPECTED in the same form. If it does not, BODY does not trigger the bug: change BODY",
+     "buggy": "'binascii.Error'",
+     "expected": "'ValueError'",
+     "blind_answer": "",
+     "quote": "class TimestampSigner(BinSigner):\n    def unsign(self, value, max_age=None):\n        try:\n            result = super().unsign(value)\n        except Exception as e:\n            # This exception is raised when the signature is invalid.\n            self.log.warning('Signature \"%s\" does not match', sig, ...)\n            raise BadSignature(str(e))\n        ...\n        # Verify the timestamp.\n        try:\n            expires = int(result[1])\n        except (IndexError, TypeError, ValueError):\n            raise BadTimestamp(...)\n        if expires:\n            if max_age is None:\n                max_age = DEFAULT_MAX_AGE\n            if expires > int(timezone.now().timestamp()) + max_age:\n                raise BadTimestamp(...)\n        return result[0]",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      1
+     ],
+     "reason": "not a Python literal: \"'BadSignature' \u2014 because after the fix, the malformed base64 is caught and re-ra\". Write text, such as the name of an exception, in quotes",
+     "buggy": "'binascii.Error'",
+     "expected": "'BadSignature' \u2014 because after the fix, the malformed base64 is caught and re-raised as a `BadSignature` (or a `ValueError`), never as a raw `binascii.Error`, so the request no longer crashes.",
+     "blind_answer": "",
+     "quote": "A client-supplied (or corrupted) session cookie value that is not valid base64 causes an uncaught binascii.Error ('Incorrect padding') when Django 3.1+ tries to decode it during session loading, crashing the whole request instead of returning a safe 500/400 response.\n\nThe bug: `_legacy_decode()` calls `base64.b64decode()` directly, which raises `binascii.Error` on malformed input. When `decode()` catches the signing exception and falls back to `_legacy_decode()`, that raw `binascii.Error` propagates uncaught instead of being converted to a safe `BadSignature`. The fix wraps the base64 decode in a try/except that raises `BadSignature`.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is 'Error', not your BUGGY value. If that value shows the bug, use it as BUGGY and write EXPECTED in the same form. If it does not, BODY does not trigger the bug: change BODY",
+     "buggy": "'binascii.Error'",
+     "expected": "'BadSignature'",
+     "blind_answer": "",
+     "quote": "A client-supplied (or corrupted) session cookie value that is not valid base64 causes an uncaught binascii.Error ('Incorrect padding') when Django 3.1+ tries to decode it during session loading, crashing the whole request instead of returning a safe 500/400 response.",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 114.4,
+   "repro_calls": 3,
+   "repro_clock_s": 122.2
+  },
+  {
+   "instance_id": "django__django-15388",
+   "kind": "weak",
+   "grade": "WEAK",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 25, in <module>\n    got = file_changed(None, settings_py)\nTypeError: 'Signal' object is not callable",
+     "buggy": "False",
+     "expected": "True",
+     "blind_answer": "",
+     "quote": "This bug prevents the dev server from restarting no matter where you make changes - it is not just scoped to edits to settings.py.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      6
+     ],
+     "reason": "a second reading of the issue did not give the same EXPECTED value; check what the issue really asks for",
+     "buggy": "False",
+     "expected": "True",
+     "blind_answer": "False",
+     "quote": "This bug prevents the dev server from restarting no matter where you make changes - it is not just scoped to edits to settings.py.",
+     "grade": "WEAK"
+    }
+   ],
+   "script": "from django.conf import settings\nsettings.configure(\n    DEBUG=True,\n    INSTALLED_APPS=['django.contrib.contenttypes', 'django.contrib.auth'],\n    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},\n    TEMPLATES=[{\n        'BACKEND': 'django.template.backends.django.DjangoTemplates',\n        'DIRS': [],\n        'APP_DIRS': True,\n        'OPTIONS': {},\n    }],\n)\nimport django\ndjango.setup()\nfrom pathlib import Path\nfrom django.template import autoreload\n# A project directory that contains a settings.py file.\nproject_dir = Path.cwd()\n\n# Collect every directory the autoreloader will watch for template changes.\nwatched = autoreload.get_template_directories()\n\n# settings.py lives in the project directory, which is a watched template dir.\nsettings_py = project_dir / 'settings.py'\n\n# The bug: membership is tested against the unresolved (relative) path,\n# while the set stores resolved absolute paths, so it is never found.\ngot = settings_py in watched\nassert got == True, repr(got)  # CHECK\n",
+   "sha": "456d384c5f41",
+   "repro_model_s": 34.9,
+   "repro_calls": 3,
+   "repro_clock_s": 39.4,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 29, in <module>\n    assert got == True, repr(got)  # CHECK\nAssertionError: False",
+   "output_after": "Traceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 29, in <module>\n    assert got == True, repr(got)  # CHECK\nAssertionError: False"
+  },
+  {
+   "instance_id": "sympy__sympy-13471",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is x + 1.0, not your BUGGY value. If that value shows the bug, use it as BUGGY and write EXPECTED in the same form. If it does not, BODY does not trigger the bug: change BODY",
+     "buggy": "'ValueError'",
+     "expected": "'Float'",
+     "blind_answer": "",
+     "quote": "pickling 'x + 1.0' in Python 2 and loading it in Python 3 returns a Float equal to 1.0 without raising.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is x + 1.0, not your BUGGY value. If that value shows the bug, use it as BUGGY and write EXPECTED in the same form. If it does not, BODY does not trigger the bug: change BODY",
+     "buggy": "'ValueError'",
+     "expected": "'Float'",
+     "blind_answer": "",
+     "quote": "pickling 'x + 1.0' in Python 2 and loading it in Python 3 returns a Float equal to 1.0 without raising.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is x + 1.0, not your BUGGY value. If that value shows the bug, use it as BUGGY and write EXPECTED in the same form. If it does not, BODY does not trigger the bug: change BODY",
+     "buggy": "'ValueError'",
+     "expected": "'Float'",
+     "blind_answer": "",
+     "quote": "pickling 'x + 1.0' in Python 2 and loading it in Python 3 returns a Float equal to 1.0 without raising.",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 18.1,
+   "repro_calls": 3,
+   "repro_clock_s": 22.7
+  },
+  {
+   "instance_id": "django__django-13315",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 30, in <module>\n    connection.schema_editor().create_model(Category)\n  File \"/testbed/django/db/backends/base/schema.py\", line 332",
+     "buggy": "['one', 'two']",
+     "expected": "['two']",
+     "blind_answer": "",
+     "quote": "If you pass a Q object as limit_choices_to on a ForeignKey field involving a join, you may end up with duplicate options in your form.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 30, in <module>\n    connection.schema_editor().create_model(Category)\n  File \"/testbed/django/db/backends/base/schema.py\", line 332",
+     "buggy": "['one', 'two']",
+     "expected": "['two']",
+     "blind_answer": "",
+     "quote": "If you pass a Q object as limit_choices_to on a ForeignKey field involving a join, you may end up with duplicate options in your form.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 30, in <module>\n    connection.schema_editor().create_model(Category)\n  File \"/testbed/django/db/backends/base/schema.py\", line 332",
+     "buggy": "['one', 'two']",
+     "expected": "['two']",
+     "blind_answer": "",
+     "quote": "If you pass a Q object as limit_choices_to on a ForeignKey field involving a join, you may end up with duplicate options in your form.",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 38.7,
+   "repro_calls": 3,
+   "repro_clock_s": 42.6
+  },
+  {
+   "instance_id": "django__django-14672",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "the code ran, but today `got` is already 'no error', which is your EXPECTED value. So BODY does not trigger the bug. Change BODY to follow the issue more closely",
+     "buggy": "'TypeError'",
+     "expected": "'no error'",
+     "blind_answer": "",
+     "quote": "Running `manage.py check` on the minimal repro models no longer raises `TypeError: unhashable type: 'list'`.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\n\", line 43, in <module>\n    child = Child.objects.create(parent=None)\n  File \"/testbed/django/db/models/manager.py\", line 85, in manager_method\n    return getattr(self.get_queryset(), name)(*args,",
+     "buggy": "'TypeError'",
+     "expected": "'no error'",
+     "blind_answer": "",
+     "quote": "Running `manage.py check` on the minimal repro models no longer raises `TypeError: unhashable type: 'list'`.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      0
+     ],
+     "reason": "missing in your reply: BODY, BUGGY, EXPECTED, QUOTE",
+     "buggy": "",
+     "expected": "",
+     "blind_answer": "",
+     "quote": "",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 31.9,
+   "repro_calls": 3,
+   "repro_clock_s": 33.8
+  },
+  {
+   "instance_id": "django__django-14730",
+   "kind": "weak",
+   "grade": "WEAK",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      0
+     ],
+     "reason": "missing in your reply: QUOTE",
+     "buggy": "'friendship'",
+     "expected": "None\n\nWait, but this doesn't quite work because after the fix, the model definition raises ValueError, so `Person.friends` wouldn't exist.\n\nLet me reconsider. Maybe I should demonstrate the bug differently.\n\nActually, I think the issue is that I'm overcomplicating this. Let me re-read the task requirements.\n\n\"Do not put any assert in the code. It must run to the end without an error today.\"\n\nSo the code must run without error today. Defining a symmetrical M2M field with a related_name runs without error today (the bug is silent).\n\n\"BUGGY: the Python literal that `got` equals today, with the bug.\"\n\nSo `got` is what the code produces today.\n\n\"EXPECTED: the Python literal that `got` must equal once the bug is fixed.\"\n\nSo `got` is what the code should produce after the fix.\n\nFor this bug, the fix raises ValueError during model definition. So the BODY code needs to handle this.\n\nLet me structure the BODY to catch the ValueError:",
+     "blind_answer": "",
+     "quote": "",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"repro_issue.py\", line 17, in <module>\n    got = Person.friends.related_name\nAttributeError: 'ManyToManyDescriptor' object has no attribute 'related_name'",
+     "buggy": "'friendship'",
+     "expected": "'ValueError'",
+     "blind_answer": "",
+     "quote": "Defining a ManyToManyField with symmetrical=True and a related_name raises ValueError at model definition time.\n\n---\n\nWait \u2014 I realize there's a subtlety: today, `Person.friends.related_name` accesses the field's **own** `related_name` attribute (the field's attribute, not the reverse rel), which is `'friendship'` and does **not** raise. After the fix, model definition raises `ValueError` before `Person.friends` exists, so the `except` catches it and `got = 'ValueError'`. This cleanly demonstrates the difference.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      5
+     ],
+     "reason": "QUOTE is not in the issue text; copy one sentence exactly",
+     "buggy": "'no error'",
+     "expected": "'ValueError'",
+     "blind_answer": "'ValueError'",
+     "quote": "Defining a ManyToManyField with symmetrical=True and a related_name raises ValueError at model definition time.",
+     "grade": "WEAK"
+    }
+   ],
+   "script": "from django.conf import settings\nsettings.configure(\n    INSTALLED_APPS=['django.contrib.contenttypes', 'django.contrib.auth'],\n    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},\n)\nimport django\ndjango.setup()\nfrom django.db import connection, models\ntry:\n    class Person(models.Model):\n        class Meta:\n            app_label = 'demo'\n\n        friends = models.ManyToManyField('self', symmetrical=True, related_name='friendship')\n    got = 'no error'\nexcept ValueError:\n    got = 'ValueError'\nassert got == 'ValueError', repr(got)  # CHECK\n",
+   "sha": "9edde7d9167a",
+   "repro_model_s": 116.2,
+   "repro_calls": 4,
+   "repro_clock_s": 125.9,
+   "fails_before": true,
+   "passes_after": false,
+   "good": false,
+   "output_before": "Traceback (most recent call last):\n  File \"repro_issue.py\", line 18, in <module>\n    assert got == 'ValueError', repr(got)  # CHECK\nAssertionError: 'no error'",
+   "output_after": "Traceback (most recent call last):\n  File \"repro_issue.py\", line 18, in <module>\n    assert got == 'ValueError', repr(got)  # CHECK\nAssertionError: 'no error'"
+  },
+  {
+   "instance_id": "sympy__sympy-19254",
+   "kind": "none",
+   "grade": "NONE",
+   "failure_reason": "",
+   "tries": [
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 4, in <module>\n    x = ZZ['x'][0]\n  File \"/testbed/sympy/polys/domains/domain.py\", line 380, in __getitem__\n    return sel",
+     "buggy": "4",
+     "expected": "2",
+     "blind_answer": "",
+     "quote": "The method `dup_zz_mignotte_bound(f, K)` can be significantly improved by using the **Knuth-Cohen bound** instead.",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 1, in <module>\n    from sympy.polys.factortools import dup_zz_mignotte_bound, dup_zz_knuth_cohen_bound\nImportError: cannot",
+     "buggy": "4",
+     "expected": "2",
+     "blind_answer": "",
+     "quote": "The method `dup_zz_mignotte_bound(f, K)` can be significantly improved by using the **Knuth-Cohen bound** instead.\n\nThis is my final answer.\n\nHmm, but I'm still not 100% sure the Knuth-Cohen bound for INPUT = x**3 + 1 is 2. Let me reconsider.\n\nActually, the Knuth-Cohen bound might involve the content of the polynomial. Let me reconsider.\n\nFor f = x**3 + 1:\n- content = gcd(1, 1) = 1\n- primitive part = x**3 + 1\n-",
+     "grade": "NONE"
+    },
+    {
+     "failed": [
+      2
+     ],
+     "reason": "SETUP and BODY must run to the end without an error on the current code. They did not. Output (exit 1):\nTraceback (most recent call last):\n  File \"/testbed/repro_issue.py\", line 4, in <module>\n    x = ZZ['x'][0]\n  File \"/testbed/sympy/polys/domains/domain.py\", line 380, in __getitem__\n    return sel",
+     "buggy": "2",
+     "expected": "1",
+     "blind_answer": "",
+     "quote": "The method `dup_zz_mignotte_bound(f, K)` can be significantly improved by using the **Knuth-Cohen bound** instead.",
+     "grade": "NONE"
+    }
+   ],
+   "script": "",
+   "sha": "e3b0c44298fc",
+   "repro_model_s": 105.6,
+   "repro_calls": 3,
+   "repro_clock_s": 115.0
+  }
+ ]
+}

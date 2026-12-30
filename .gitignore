@@ -8,4 +8,5 @@ cache/
 data/*
 !data/eval20.json
 !data/dev100.json
+!data/dev15.json
 docs/PROMPTS-phase3.md

@@ -119,6 +119,93 @@ def repro_user(issue: Issue, plan, context: str, feedback: str = "") -> str:
     )
 
 
+# ------------------------------------------------------------------ REPRODUCE, HARNESS_REPRO=flip
+FLIP_SYSTEM = (
+    "You demonstrate bugs from GitHub issues with short standalone Python programs. The program runs from the root "
+    "of the repository, on the current code, where the bug still exists. The Python version may be old (3.6–3.9): "
+    "avoid walrus, match, f-string '=' specifiers and other new syntax. Use only the repository's own API and the "
+    "standard library. No pytest, no network, no files outside /tmp."
+)
+_FLIP_FORMAT = '''Show the bug from the issue as it is TODAY. Do not write a test and do not fix anything. You cannot run code or call \
+tools. Your whole answer is five labelled parts:
+
+SETUP: a python block with imports, settings, class definitions: everything needed before the bug.
+BODY: a python block that shows the bug. It must call the repository's code that behaves wrongly and end by storing \
+what happened in a variable named `got`. Keep `got` simple: a string, number, bool, None, or a list, tuple or dict of \
+these. Store only the part that shows the bug, not a long text such as a whole query or message. If the bug is an exception, or a missing one, catch it and store \
+its type name. If the bug depends on one simple input value, write it as `INPUT = <value>  # INPUT`.
+BUGGY: the Python literal that `got` equals today, with the bug.
+EXPECTED: the Python literal that `got` must equal once the bug is fixed. It must differ from BUGGY.
+QUOTE: one sentence or line that supports EXPECTED, copied exactly from the "## Issue" text, not from the plan.
+
+Do not put any assert in the code. It must run to the end without an error today.
+
+Example, for a made-up library with an issue that says "slugify should drop trailing dashes, but 'a b ' gives 'a-b-'":
+
+SETUP:
+```python
+from textkit import slugify
+```
+BODY:
+```python
+INPUT = 'a b '  # INPUT
+got = slugify(INPUT)
+```
+BUGGY: 'a-b-'
+EXPECTED: 'a-b'
+QUOTE: slugify should drop trailing dashes
+
+Example of a BODY for a wrong exception:
+```python
+try:
+    slugify(None)
+    got = 'no error'
+except Exception as e:
+    got = type(e).__name__
+```
+'''
+
+
+_FLIP_DJANGO = '''
+This is Django. Start SETUP with this block. Add other settings only if the bug needs them, and never add an app that \
+does not exist to INSTALLED_APPS:
+```python
+from django.conf import settings
+settings.configure(
+    INSTALLED_APPS=['django.contrib.contenttypes', 'django.contrib.auth'],
+    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},
+)
+import django
+django.setup()
+from django.db import connection, models
+```
+Import everything else from Django after it. Models that you define need `class Meta: app_label = 'demo'`; there is no module \
+named demo to import. If the bug needs a database, create the tables with `connection.schema_editor()`.
+'''
+
+
+def flip_user(issue: Issue, plan, context: str, feedback: str = "") -> str:
+    django = _FLIP_DJANGO if issue.repo == "django/django" else ""
+    fb = f"\n## Your previous answer was rejected\n{feedback}\n\nGive all five parts again, corrected.\n" if feedback else ""
+    return f"{_issue_block(issue)}\n\n{plan_block(plan)}{context}{_FLIP_FORMAT}{django}{fb}"
+
+
+BLIND_SYSTEM = (
+    "You read a GitHub issue and predict what a small program will do after the issue has been fixed correctly. "
+    "Judge only by what the issue asks for."
+)
+
+
+def blind_user(issue: Issue, setup: str, body: str) -> str:
+    """The second reading. It must not contain BUGGY, EXPECTED or QUOTE."""
+    return (
+        f"{_issue_block(issue)}\n\n## Program\n```python\n{setup}\n\n{body}\n```\n\n"
+        "Today this program shows the bug. After a correct fix, what will the variable `got` equal at the end?\n"
+        "Think it through in a few sentences. Then finish with one line in this form, where the value is a Python "
+        "literal:\nANSWER: <value of got after the fix>"
+    )
+
+
 # ------------------------------------------------------------------ FOCUS
 FOCUS_SYSTEM = (
     "You locate where a fix belongs. Given an issue, a plan, code context and a map of symbols, choose the "
@@ -165,12 +252,17 @@ def patch_system(edit_format: str) -> str:
 
 
 def patch_user(issue: Issue, plan, context: str, repro_script: str, repro_base_summary: str,
-               history: str = "", edit_format: str = "text") -> str:
+               history: str = "", edit_format: str = "text", hint=None) -> str:
+    """`hint` is a WEAK ReproCase (flip only): shown, but the patch is not checked against it."""
     repro = ""
     edits = "edit_file calls" if edit_format == "tool" else "edit blocks"
     if repro_script:
         repro = (f"## Reproduction script (fails on current code; must pass after your fix)\n```python\n"
                  f"{repro_script}\n```\nCurrent failure:\n```\n{repro_base_summary[-3000:]}\n```\n\n")
+    elif hint is not None:
+        repro = (f"## Unconfirmed demonstration of the bug (only a hint, it may misread the issue)\n```python\n"
+                 f"{hint.setup}\n{hint.body}\n```\nToday `got` is {hint.buggy}. After the fix it should probably be "
+                 f"{hint.expected}.\n\n")
     hist = ""
     if history:
         hist = (f"## Previous attempts (the tree has been reset to the original code)\n{history}\n\n"

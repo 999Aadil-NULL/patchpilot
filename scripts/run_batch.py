@@ -109,7 +109,7 @@ def seconds_until(hhmm: str, now: datetime | None = None) -> float:
     return (target - now).total_seconds()
 
 
-def run_instance(iid: str, tag: str = "batch", timeout_s: float = INSTANCE_TIMEOUT_S) -> dict:
+def run_instance(iid: str, tag: str = "batch", timeout_s: float = INSTANCE_TIMEOUT_S, stop_after: str = "") -> dict:
     run_id = f"{tag}-{iid}"
     d = RUNS_DIR / run_id
     set_aside(run_id)
@@ -117,7 +117,8 @@ def run_instance(iid: str, tag: str = "batch", timeout_s: float = INSTANCE_TIMEO
     t0 = time.time()
     note = ""
     with open(d / "stdout.log", "w") as log:
-        p = subprocess.Popen([sys.executable, "-m", "scripts.run_one", "--instance", iid, "--run-id", run_id],
+        p = subprocess.Popen([sys.executable, "-m", "scripts.run_one", "--instance", iid, "--run-id", run_id,
+                              *(["--stop-after", stop_after] if stop_after else [])],
                              cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         (d / "pid").write_text(str(p.pid))
         try:
@@ -145,8 +146,12 @@ def summarize(iid: str, run_id: str, duration: float, note: str) -> dict:
         return row
     s = RunState.model_validate_json(p.read_text(encoding="utf-8"))
     row.update(
-        status=s.status, verified=s.status == "awaiting_review" and not s.regression_only,
-        regression_only_pass=s.status == "awaiting_review" and s.regression_only,
+        status=s.status,
+        verified=s.result_label == "verified" if s.result_label else
+        s.status == "awaiting_review" and not s.regression_only,
+        regression_only_pass=s.result_label == "low_confidence" if s.result_label else
+        s.status == "awaiting_review" and s.regression_only,
+        result_label=s.result_label, repro_grade=s.repro_grade, stopped_after=s.stopped_after,
         resolved=bool(s.oracle and s.oracle.resolved), oracle_ran=s.oracle is not None,
         gold_file_found=bool(s.context and gold & set(s.context.candidate_files)),
         repro_valid=bool(s.repro_script), attempts=len(s.attempts),
@@ -268,6 +273,8 @@ def main() -> int:
     ap.add_argument("--ids-file", default="", help="JSON file with the ids to run, e.g. data/eval20.json")
     ap.add_argument("--infra-retry", action="store_true",
                     help=f"do not record an issue that failed because of the model server or Docker; exit {INFRA_EXIT}")
+    ap.add_argument("--stop-after", choices=["reproduce"], default="",
+                    help="end every issue after this stage: no patch and no grading")
     ap.add_argument("--stop-at", default="", help="HH:MM IST: no new instance after this, and running ones are cut off")
     args = ap.parse_args()
     if args.compare:
@@ -304,7 +311,7 @@ def main() -> int:
                 break
             timeout_s = min(timeout_s, left)
         print(f"[{i}/{len(ids)}] {iid}", flush=True)
-        row = run_instance(iid, args.tag or "batch", timeout_s)
+        row = run_instance(iid, args.tag or "batch", timeout_s, args.stop_after)
         problem = infra_problem(row) if args.infra_retry else ""
         if problem:
             skipped += 1

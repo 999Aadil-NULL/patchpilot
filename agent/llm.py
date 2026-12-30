@@ -495,23 +495,29 @@ def _first_balanced(text: str, open_ch: str = "{", close_ch: str = "}") -> str |
     return None
 
 
+_ESCAPE_RE = re.compile(r'\\(["\\/bfnrt]|u[0-9a-fA-F]{4})?')
+
+
+def repair_escapes(text: str) -> str:
+    """Double every backslash that starts no valid JSON escape, as in "\\." or "\\w". Valid escapes stay as they are."""
+    return _ESCAPE_RE.sub(lambda m: m.group(0) if m.group(1) else "\\\\", text)
+
+
 def extract_json(text: str) -> dict:
     """Fenced ```json block first, else first balanced {...}. Raises ValueError."""
     candidates = [m.strip() for m in _FENCE_RE.findall(text)]
     bal = _first_balanced(text)
     if bal:
         candidates.append(bal)
+    texts = [s for c in candidates for s in (c, _first_balanced(c)) if s]
     last_err: Exception | None = None
-    for c in candidates:
-        for s in (c, _first_balanced(c) or ""):
-            if not s:
-                continue
-            try:
-                obj = json.loads(s)
-                if isinstance(obj, dict):
-                    return obj
-            except json.JSONDecodeError as e:
-                last_err = e
+    for s in texts + [repair_escapes(s) for s in texts]:   # repaired text only when nothing parses as it is
+        try:
+            obj = json.loads(s)
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError as e:
+            last_err = last_err or e
     raise ValueError(f"no valid JSON object found in response ({last_err or 'no braces'})")
 
 

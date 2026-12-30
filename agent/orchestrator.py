@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from agent import config, edit_tool, llm, prompts
+from agent import config, edit_tool, flip, llm, prompts
 from agent.config import CACHE_DIR
 from agent.dataset import get_issue
 from agent.guards import describe_errors, syntax_check
@@ -22,11 +22,11 @@ from agent.events import emit, save_json, save_step, write_state
 from agent.localize.focus import EditLocations, focus_context, validate_locations
 from agent.localize.repomap import build_repomap, is_test_path, render
 from agent.localize.retrieve import _chunks_text, localize
-from agent.localize.trace import refine_context, trace_repro
+from agent.localize.trace import TracedCall, refine_context, trace_repro
 from agent.oracle import grade
 from agent.patcher import apply_edits, parse_edits
 from agent.sandbox import REPRO_FILE, Sandbox, failure_summary
-from agent.schemas import Attempt, ContextBundle, ExecResult, Plan, RunState, TestResult
+from agent.schemas import Attempt, ContextBundle, ExecResult, Plan, ReproCase, RunState, TestResult
 from agent.select import select
 
 INVALID_REPRO_EXC = {"ImportError", "ModuleNotFoundError", "SyntaxError", "IndentationError", "NameError",
@@ -99,7 +99,14 @@ def _ok(status: str) -> bool:
 
 
 class Orchestrator:
-    def __init__(self, instance_id: str, run_id: str | None = None):
+    stop_after: str = ""
+    _hint: ReproCase | None = None   # a WEAK script (flip only)
+
+    def __init__(self, instance_id: str, run_id: str | None = None, stop_after: str = ""):
+        """`stop_after="reproduce"` ends the run after REPRODUCE: no patch and no grading."""
+        if stop_after not in ("", "reproduce"):
+            raise ValueError(f"stop_after must be empty or 'reproduce', not {stop_after!r}")
+        self.stop_after = stop_after
         self.issue = get_issue(instance_id)
         self.run_id = run_id or f"{instance_id}-{time.strftime('%Y%m%d-%H%M%S')}"
         self.state = RunState(run_id=self.run_id, issue=self.issue)
@@ -111,6 +118,7 @@ class Orchestrator:
         self._new_failures: dict[int, list[str]] = {}    # attempt n → "file::test: STATUS"
         self._reflections: dict[int, str] = {}           # attempt n → reflection analysis
         self._repro_fixes = 0
+        self._tests_compared: dict[int, int] = {}        # attempt n → tests with a readable result at base
 
     # -------------------------------------------------------------- bookkeeping
     def _stage(self, status: str) -> None:
@@ -177,8 +185,13 @@ class Orchestrator:
         # REPRODUCE
         self._stage("reproducing")
         self.ev("start")
-        self._reproduce(plan)
+        if config.HARNESS_REPRO == "flip":
+            self._reproduce_flip(plan)
+        else:
+            self._reproduce(plan)
         self.ev("end")
+        if self.stop_after == "reproduce":
+            return plan
 
         # narrowing happens after REPRODUCE so that it can see functions the repro traced
         if config.HARNESS_SBFL:
@@ -193,6 +206,13 @@ class Orchestrator:
 
     def _run(self) -> None:
         plan = self._prepare()
+        if self.stop_after:
+            self.state.stopped_after = self.stop_after
+            self._save()
+            return
+        if config.HARNESS_REPRO == "flip":
+            self._run_labelled(plan)
+            return
 
         # PATCH / VERIFY loop
         verified: Attempt | None = None
@@ -207,10 +227,13 @@ class Orchestrator:
         self.state.verification_mode = "repro+regression" if self.state.repro_script else "regression_only"
 
         # ORACLE (on success, else on the best failed attempt for the record)
-        target = verified or self._best_failed()
+        self._finish(verified or self._best_failed(), accepted=verified is not None)
+
+    def _finish(self, target: Attempt | None, accepted: bool) -> None:
+        """Official grading of the submitted attempt, then hand over to the human or fail."""
         if target is not None and target.diff.strip():
             self._stage("oracle")
-            self.ev("start", attempt=target.n, verified=verified is not None)
+            self.ev("start", attempt=target.n, verified=accepted)
             self.state.oracle = grade(self.issue.instance_id, target.diff)
             self.ev("result", resolved=self.state.oracle.resolved,
                     fail_to_pass=self.state.oracle.fail_to_pass,
@@ -218,14 +241,55 @@ class Orchestrator:
                     p2p_failed=[k for k, v in self.state.oracle.pass_to_pass.items() if v != "PASSED"])
             self.ev("end")
 
-        if verified is not None:
+        if accepted and target is not None:
             self._stage("awaiting_review")
-            self.ev("info", message="verified patch ready for human review", attempt=verified.n)
+            self.ev("info", message=(f"{target.result_label or 'verified'} patch ready for human review"),
+                    attempt=target.n)
         else:
             self.state.failure_reason = self.state.failure_reason or \
                 f"no attempt passed verification after {len(self.state.attempts)} attempt(s)"
             self.state.status = "failed"
             self._save()
+
+    def _run_labelled(self, plan: Plan) -> None:
+        """HARNESS_REPRO=flip: code labels every attempt, and the best label is submitted, not the last attempt."""
+        for n in range(1, config.MAX_ATTEMPTS + 1):
+            att = self._attempt(n, plan)
+            self._label(att)
+            self.state.attempts.append(att)
+            self._save()
+            if flip.enough(self.state.attempts):
+                break
+        self.state.verification_mode = "repro+regression" if self.state.repro_script else "regression_only"
+        target = flip.best(self.state.attempts)
+        if target is not None:
+            self.state.result_label, self.state.checks_run = target.result_label, target.checks_run
+            self.state.final_attempt = target.n
+        self._finish(target, accepted=target is not None and target.result_label != "failed")
+
+    def _label(self, att: Attempt) -> None:
+        """Set result_label and checks_run from the check results alone."""
+        applied = bool(att.diff.strip()) and not att.apply_errors
+        strong = self.state.repro_grade == "STRONG"
+        att.new_failures = list(self._new_failures.get(att.n, [])) if att.regression is not None else []
+        compared = self._tests_compared.get(att.n, 0) if att.regression is not None else 0
+        if not applied or (att.repro is not None and not att.repro.passed and att.regression is None):
+            tests = "not_run"
+        elif att.regression is None:
+            tests = "none_found"
+        elif att.new_failures:
+            tests = "new_failures"
+        else:
+            tests = "no_new_failures" if compared else "not_readable"
+        att.checks_run = {
+            "script": self.state.repro_grade or "NONE",
+            "script_passes": att.repro.passed if att.repro is not None else None,
+            "related_tests": tests, "test_files": att.regression_files, "tests_compared": compared,
+            "new_failures": len(att.new_failures),
+        }
+        att.result_label = flip.label(applied=applied, strong=strong, tests=tests,
+                                      script_passed=att.repro.passed if att.repro is not None else None)
+        self.ev("info", message="result_label", attempt=att.n, label=att.result_label, **att.checks_run)
 
     # -------------------------------------------------------------- context
     def _build_context(self, ctx: ContextBundle) -> str:
@@ -323,6 +387,65 @@ class Orchestrator:
                 message="no valid reproduction after rewrites; continuing with regression-only verification")
         self._save()
 
+    def _reproduce_flip(self, plan: Plan) -> None:
+        """Up to 1 + REPRO_REWRITES tries; see agent/flip.py for the checks. The best grade counts.
+
+        A bad QUOTE (check 5) is worth another try, since code verifies it. A second reading that disagrees (check 6) is
+        not: trying until it agrees would make it worthless."""
+        assert self.sb is not None
+        feedback = ""
+        best, best_calls = ReproCase(), []
+        for i in range(1, REPRO_REWRITES + 2):
+            text = llm.complete("coder", [
+                {"role": "system", "content": prompts.FLIP_SYSTEM},
+                {"role": "user", "content": prompts.flip_user(self.issue, plan, self.context_text, feedback)},
+            ], temperature=0.2 if i == 1 else 0.4)
+            case = flip.parse_reply(text)
+            case.try_n = i
+            case, calls = flip.check(case, self.sb, self.issue.problem_statement, self._second_reading)
+            self.state.repro_tries.append(case)
+            save_step(self.run_id, "reproducing", "flip", {"reply": text}, case, try_n=i)
+            self.ev("info", try_n=i, grade=case.grade, failed_checks=case.failed, reason=case.reason[:1500],
+                    buggy=case.buggy[:300], expected=case.expected[:300], blind_answer=case.blind_answer[:300],
+                    script=case.script[:4000], n_functions=len(case.ran))
+            self._save()
+            if i == 1 or flip.GRADES.index(case.grade) < flip.GRADES.index(best.grade):
+                best, best_calls = case, calls
+            if case.grade == "STRONG" or case.failed == [6]:
+                break
+            feedback = flip.feedback(case)
+        case, calls = best, best_calls
+        self.state.repro_grade = case.grade
+        if case.grade == "STRONG":
+            self.state.repro_script, self.state.repro_base = case.script, case.base
+            self._check_retrieval(calls)
+        elif case.grade == "WEAK":
+            self._hint = case
+        self.ev("result", valid=case.grade == "STRONG", grade=case.grade, failed_checks=case.failed,
+                fallback=case.grade != "STRONG", script=case.script,
+                message="" if case.grade == "STRONG" else "no STRONG script: the best possible label is low_confidence")
+        self._save()
+
+    def _second_reading(self, setup: str, body: str) -> str:
+        """Check 6: what should `got` be after a fix? This call sees neither BUGGY, EXPECTED nor QUOTE."""
+        return flip.parse_answer(llm.complete("coder", [
+            {"role": "system", "content": prompts.BLIND_SYSTEM},
+            {"role": "user", "content": prompts.blind_user(self.issue, setup, body)},
+        ], temperature=0.2, max_tokens=2048))
+
+    def _check_retrieval(self, calls: list[TracedCall]) -> None:
+        """If the script ran none of the functions that retrieval picked, trust the script and add what it ran."""
+        ctx = self.state.context
+        assert ctx is not None
+        if any(c.file_path == t.file_path and c.start_line <= t.line <= c.end_line for t in calls for c in ctx.chunks):
+            return
+        added = refine_context(ctx, calls, self.repo_dir)
+        files = list(dict.fromkeys(a.split("::")[0] for a in added))
+        ctx.candidate_files += [f for f in files if f not in ctx.candidate_files]
+        self.ev("info", message="retrieval_mismatch", n_functions=len(calls), added=added)
+        if added:
+            self.context_text = self._build_context(ctx)
+
     @staticmethod
     def _repro_valid(res: TestResult, exc: str | None) -> tuple[bool, str]:
         if res.exec.timed_out:
@@ -369,7 +492,7 @@ class Orchestrator:
             {"role": "system", "content": prompts.patch_system(config.HARNESS_EDIT_FORMAT)},
             {"role": "user", "content": prompts.patch_user(self.issue, plan, self.patch_context,
                                                            self.state.repro_script, repro_summary, self._history(),
-                                                           config.HARNESS_EDIT_FORMAT)},
+                                                           config.HARNESS_EDIT_FORMAT, self._hint)},
         ]
         if config.HARNESS_SAMPLES > 1:
             return self._sampled_attempt(n, plan, messages)
@@ -563,6 +686,10 @@ class Orchestrator:
         self._reflections[att.n] = ref.analysis
         self.ev("info", attempt=att.n, check="reflect", verdict=ref.repro_verdict,
                 expected_failures=ref.expected_failures, analysis=ref.analysis)
+        if config.HARNESS_REPRO == "flip":   # an opinion for the reviewer: no script rewrite, no accepted failures
+            expected = "; tests it calls expected: " + ", ".join(ref.expected_failures) if ref.expected_failures else ""
+            att.review_note = f"{ref.repro_verdict}{expected}. {ref.analysis}"
+            return
 
         # (a) repro judged wrong → rewrite it once; new script must still fail on base and is re-run on the patch
         if repro_failed and ref.repro_verdict == "repro_wrong" and self._repro_fixes < REPRO_FIXES:
@@ -728,6 +855,7 @@ class Orchestrator:
                 new_failures += file_fail
                 summaries.append(failure_summary(res.exec.stdout, res.exec.stderr, 30))
         self._new_failures[n] = new_failures
+        self._tests_compared[n] = sum(len(self._baseline[f]) for f in files)
         summary = ""
         if new_failures:
             summary = "NEW failures vs base commit:\n" + "\n".join(new_failures[:40]) + "\n\n" + \
@@ -738,5 +866,5 @@ class Orchestrator:
         return TestResult(passed=not new_failures, exec=ex, failure_summary=summary)
 
 
-def run(instance_id: str, run_id: str | None = None) -> RunState:
-    return Orchestrator(instance_id, run_id).run()
+def run(instance_id: str, run_id: str | None = None, stop_after: str = "") -> RunState:
+    return Orchestrator(instance_id, run_id, stop_after).run()

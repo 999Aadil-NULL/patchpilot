@@ -68,6 +68,28 @@ class Attempt(BaseModel):
     regression: Optional[TestResult] = None
     regression_files: list[str] = []
     candidates: list[dict] = []   # H4: diff + result summary of each sampled candidate
+    # D2, only filled with HARNESS_REPRO=flip
+    result_label: str = ""        # verified | needs_review | low_confidence | failed, set by code
+    checks_run: dict = {}         # what was and was not checked, for the reviewer
+    new_failures: list[str] = []  # newly failing tests; their output is in regression.failure_summary
+    review_note: str = ""         # REFLECT's opinion; it never changes the label
+
+
+class ReproCase(BaseModel):
+    """D2: one try at a flipped reproduction. The model gives the parts, code builds and checks the scripts."""
+    try_n: int = 0
+    setup: str = ""
+    body: str = ""
+    buggy: str = ""               # literal, as the model wrote it
+    expected: str = ""
+    quote: str = ""
+    blind_answer: str = ""        # second opinion on EXPECTED from a call that did not see it
+    script: str = ""              # the flipped script: fails now, should pass after a fix
+    base: Optional[TestResult] = None   # the flipped script on the unpatched code
+    ran: list[str] = []           # repo functions that BODY called, "path::function:line"
+    grade: str = ""               # STRONG | WEAK | NONE
+    failed: list[int] = []        # numbers of the failed checks, see agent/flip.py
+    reason: str = ""
 
 
 class OracleResult(BaseModel):
@@ -95,6 +117,13 @@ class RunState(BaseModel):
     tokens_out: int = 0
     verification_mode: Literal["repro+regression", "regression_only"] = "repro+regression"
     run_config: dict = {}   # harness flags + model ids
+    stopped_after: str = ""       # "reproduce" when the run was asked to stop there
+    # D2, only filled with HARNESS_REPRO=flip
+    repro_grade: str = ""         # STRONG | WEAK | NONE. repro_script is set only for STRONG
+    repro_tries: list[ReproCase] = []
+    result_label: str = ""        # label of the submitted attempt
+    checks_run: dict = {}
+    final_attempt: int = 0        # number of the submitted attempt
 
     @property
     def regression_only(self) -> bool:

@@ -62,7 +62,8 @@ def analyse(row: dict, run: Path, patch: str) -> dict:
     verified = s.status == "awaiting_review"
     return {**out, "label": label_of(s, patch, prompt), "stopped_before_patch": not messages,
             "script_valid": bool(s.repro_script),
-            "agent_verified": verified and not s.regression_only, "regression_only": verified and s.regression_only,
+            "agent_verified": s.result_label == "verified" if s.result_label else verified and not s.regression_only,
+            "regression_only": s.result_label == "low_confidence" if s.result_label else verified and s.regression_only,
             "rejected_correct": resolved and not verified,
             "accepted_wrong": verified and not resolved,
             "script_passed_wrong": bool(graded and graded.repro and graded.repro.passed and s.oracle and not resolved),

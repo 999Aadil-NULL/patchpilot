@@ -13,6 +13,8 @@ def all_prompts(issue: Issue) -> dict[str, str]:
         "localize_files_user": prompts.localize_files_user(issue, "s", "h", "map", 5),
         "explore_user": prompts.explore_user(issue, "s", "h", ["a.py"], "code"),
         "repro_user": prompts.repro_user(issue, PLAN, "ctx", "feedback"),
+        "flip_user": prompts.flip_user(issue, PLAN, "ctx", "feedback"),
+        "blind_user": prompts.blind_user(issue, "setup", "body"),
         "focus_user": prompts.focus_user(issue, PLAN, "ctx", "map"),
         "patch_user": prompts.patch_user(issue, PLAN, "ctx", "script", "failure", "history"),
         "reflect_user": prompts.reflect_user(issue, PLAN, "diff", "script", "out", "failures"),

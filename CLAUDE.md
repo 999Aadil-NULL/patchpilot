@@ -119,7 +119,7 @@ and the thinking mode in `run_config`.
 | S2 failure labels and baselines (GATE) | done, at GATE | `git log --grep "^S2:"` | eval20. B1 qwen7b: 0/20 resolved, 7 wrong_file, 4 code_not_shown, 2 not_applied, 7 wrong_fix. B2 ornith9b: 4/20 official, 3 hold up (django-12184 drops the first positional URL argument, which official grading does not test), 5 / 2 / 1 / 8. Our checks rejected all 4 of these (django-12184 rightly, see section 7) and accepted 5 wrong patches (B2), 2 (B1). See `results/s2/labels.md` |
 | S3 same-prompt patch test (GATE) | skipped | | moe35b failed its final check (`results/s1/moe35b-check.json`), so there is nothing to compare |
 | D1 retrieval v2 | todo | | |
-| D2 flipped reproduction (GATE) | todo | | |
+| D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
 | D3 trace walk | todo | | |
 | D4 patch in steps | todo | | |
 | D5 before/after check | todo | | |
@@ -209,3 +209,21 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   (3 hold up: see django-12184 above). The old pipeline already
   submitted its best attempt, not its last. On sympy-12481, django-12184 and django-14016 the agent went on after a
   correct attempt, because our checks had rejected it, and got nothing better.
+- Post hoc, for all modes: on 2026-12-30 `extract_json` began to repair backslashes that are invalid in JSON (`\.`, `\w`),
+  after two eval20 issues had ended on them in S2. It runs only when the text does not parse as it is, and valid escapes
+  stay unchanged. B1 and B2 ran without it.
+- D2 choices that the spec left open, made before the 15 issues ran: a script whose only problem is the QUOTE (check 5)
+  uses its remaining rewrites and the best grade is kept; a second reading that disagrees (check 6) ends the tries. A
+  QUOTE needs at least 10 characters. Comments are removed from BODY before the second reading.
+- D2 prompts were tuned in 4 rounds on 5 dev issues outside the 15 (seeded draw: django-13265, django-12286,
+  django-15213, django-13028, sympy-21379). Last round: `flip` 2 STRONG, both good; `v1` 4 accepted, 3 good. Two
+  small prompt changes followed without another round (quotes around text, an import in the Django block). The 15
+  issues did not confirm this, so 5 issues are too few to judge by.
+- D2: all 9 accepted `v1` scripts also fail with the gold patch, so `v1` would have rejected a correct patch on each. 7 of
+  them die on a mistake of their own. The model fails at writing code that runs: in `flip`, check 2 failed in 32 of 43
+  tries, and 10 of 28 rewrites repeated the same answer.
+- The 15 issues of D2 have been read closely. If scripts are changed because of them, test the change on other dev issues.
+- D2 end to end with `flip` on 3 pilot issues: django-12286 WEAK, `low_confidence`, resolved officially; django-15213 NONE,
+  `failed`; sympy-21379 STRONG, but no patch applied, `failed`. So `verified`, `needs_review`, the extra attempt and
+  REFLECT under `flip` have run only in unit tests. django-12286 was STRONG in the pilot and WEAK here: the second reading
+  answered `'E004'` instead of `[]`. Grades vary between runs.

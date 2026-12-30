@@ -183,6 +183,25 @@ def approve(state: RunState, diff: str) -> tuple[bool, str]:
 
 
 # ------------------------------------------------------------------ rendering helpers
+LABEL_TEXT = {"verified": "VERIFIED", "needs_review": "NEEDS REVIEW", "low_confidence": "LOW CONFIDENCE",
+              "failed": "FAILED"}
+LABEL_KIND = {"verified": "ok", "needs_review": "wait", "low_confidence": "wait", "failed": "bad"}
+LABEL_ICON = {"verified": "✅", "needs_review": "🔶", "low_confidence": "⚠️", "failed": "❌"}
+TESTS_TEXT = {"no_new_failures": "no test newly fails", "new_failures": "some tests newly fail",
+              "none_found": "no related tests found", "not_readable": "ran, but no result could be read",
+              "not_run": "not run"}
+
+
+def checks_text(checks: dict) -> str:
+    """What was and was not checked, one line each."""
+    passes = {True: "passes after the patch", False: "still fails after the patch", None: "not run on the patch"}
+    n = checks.get("tests_compared", 0)
+    files = ", ".join(f"`{f}`" for f in checks.get("test_files", []))
+    return (f"- Script: {checks.get('script', 'NONE')}, {passes[checks.get('script_passes')]}\n"
+            f"- Related tests: {TESTS_TEXT.get(checks.get('related_tests', ''), 'not run')}"
+            + (f" ({n} tests compared in {files})" if n else ""))
+
+
 def badge(label: str, value: str, kind: str) -> str:
     colors = {"ok": ("#0f5132", "#d1e7dd"), "bad": ("#842029", "#f8d7da"),
               "wait": ("#664d03", "#fff3cd"), "none": ("#41464b", "#e2e3e5")}
@@ -245,7 +264,11 @@ def render_run(run_id: str) -> None:
     stage_timeline(events, state, phase)
 
     # badges
-    if state.status in ("awaiting_review", "approved"):
+    if state.result_label:
+        agent_b = badge("Result label", LABEL_TEXT[state.result_label], LABEL_KIND[state.result_label])
+    elif state.stopped_after:
+        agent_b = badge("Agent verification", f"stopped after {state.stopped_after}", "none")
+    elif state.status in ("awaiting_review", "approved"):
         agent_b = (badge("Agent verification", "PASS (regression only)", "wait") if state.regression_only
                    else badge("Agent verification", "PASS", "ok"))
     elif state.status == "failed" or phase == "stalled":
@@ -307,16 +330,30 @@ def render_run(run_id: str) -> None:
                     st.markdown("**Base commit result** (expected to fail):")
                     st.code(state.repro_base.failure_summary or "(no output)", language="text")
             elif state.status != "reproducing":
-                st.warning("No valid reproduction — verification used regression tests only.")
+                st.warning(f"Script grade: {state.repro_grade}. It cannot confirm a patch, so the best label is "
+                           "low confidence." if state.repro_grade else
+                           "No valid reproduction — verification used regression tests only.")
             else:
                 st.info("Writing reproduction script…")
+            for t in state.repro_tries:
+                st.markdown(f"**Try {t.try_n}: {t.grade}**" + (f" · failed check {t.failed}: {md_escape(t.reason[:400])}"
+                                                               if t.failed else ""))
+                st.caption(f"today: `{t.buggy[:200]}` · expected: `{t.expected[:200]}` · second reading: "
+                           f"`{t.blind_answer[:200] or '-'}`")
+                if t.script and t.script != state.repro_script:
+                    st.code(t.script, language="python")
 
     # attempts
     if state.attempts:
         st.markdown("### 🔧 Attempts")
-        tabs = st.tabs([f"Attempt {a.n} {'✅' if _attempt_ok(a) else '❌'}" for a in state.attempts])
+        tabs = st.tabs([f"Attempt {a.n} {LABEL_ICON.get(a.result_label) or ('✅' if _attempt_ok(a) else '❌')}"
+                        for a in state.attempts])
         for tab, a in zip(tabs, state.attempts):
             with tab:
+                if a.result_label:
+                    st.markdown(f"**Label:** {LABEL_TEXT[a.result_label]}" +
+                                (" · submitted" if a.n == state.final_attempt else ""))
+                    st.markdown(checks_text(a.checks_run))
                 if a.candidates:
                     chosen = next((c for c in a.candidates if c.get("selected")), {})
                     st.info(f"{len(a.candidates)} candidates, selected #{chosen.get('index', '?')}: "
@@ -342,7 +379,9 @@ def render_run(run_id: str) -> None:
                                 f" · {a.regression.exec.duration_s:.0f}s")
                     if a.regression.failure_summary:
                         st.code(a.regression.failure_summary[-4000:], language="text")
-                for e in events:
+                if a.review_note:
+                    st.info(f"**Model's opinion** (does not change the label): {a.review_note}")
+                for e in events if not a.review_note else []:
                     if e.get("check") == "reflect" and e.get("attempt") == a.n:
                         st.info(f"**Reflection** ({e.get('verdict')}): {e.get('analysis')}")
 
@@ -360,13 +399,20 @@ def render_run(run_id: str) -> None:
 
     # review
     if state.status in ("awaiting_review", "approved"):
-        final = next((a for a in reversed(state.attempts) if _attempt_ok(a)), None)
+        final = (next((a for a in state.attempts if a.n == state.final_attempt), None) if state.final_attempt else
+                 next((a for a in reversed(state.attempts) if _attempt_ok(a)), None))
         with st.container(border=True):
             st.markdown("### 👤 Human review")
             if state.status == "approved":
                 st.success(f"Approved — final patch at `runs/{run_id}/final.patch`, "
                            f"branch `agent/{state.issue.instance_id}` in `cache/repos/{state.issue.instance_id}`")
             elif final is not None:
+                if state.result_label:
+                    st.markdown(f"**{LABEL_TEXT[state.result_label]}**\n\n{checks_text(state.checks_run)}")
+                if final.new_failures:
+                    st.warning("These existing tests newly fail. Decide whether they expect the old behaviour or the "
+                               "patch broke something:\n\n" + "\n".join(f"- `{t}`" for t in final.new_failures[:40]))
+                    st.code(final.regression.failure_summary[-4000:] if final.regression else "", language="text")
                 st.code(final.diff, language="diff")
                 if st.button("✅ Approve & commit", type="primary", key=f"approve-{run_id}"):
                     ok, msg = approve(state, final.diff)
@@ -424,8 +470,12 @@ with st.sidebar:
         def _fmt(r: str) -> str:
             s = load_state(r)
             icon = {"awaiting_review": "✅", "approved": "🟢", "failed": "❌"}.get(s.status if s else "", "⏳")
-            if s and s.status == "awaiting_review" and s.regression_only:
+            if s and s.status == "awaiting_review" and s.result_label:
+                icon = LABEL_ICON[s.result_label]
+            elif s and s.status == "awaiting_review" and s.regression_only:
                 icon = "⚠️"
+            elif s and s.stopped_after:
+                icon = "⏹️"
             res = " · 🏛️" if s and s.oracle and s.oracle.resolved else ""
             return f"{icon} {md_escape(run_label(r, s))}{res} :small[`{r}`]"
 

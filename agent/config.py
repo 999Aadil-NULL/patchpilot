@@ -93,11 +93,17 @@ HARNESS_EDIT_FORMAT: str = _env("HARNESS_EDIT_FORMAT") or "text"
 if HARNESS_EDIT_FORMAT not in ("text", "tool"):
     raise ValueError(f"HARNESS_EDIT_FORMAT must be text or tool, not {HARNESS_EDIT_FORMAT!r}")
 
+# REPRODUCE: v1 = the model writes a failing script; flip = it shows the bug and code builds the test (agent/flip.py)
+HARNESS_REPRO: str = _env("HARNESS_REPRO") or "v1"
+if HARNESS_REPRO not in ("v1", "flip"):
+    raise ValueError(f"HARNESS_REPRO must be v1 or flip, not {HARNESS_REPRO!r}")
+
 
 def run_config() -> dict:
     """Flags and model ids, recorded on every run so results can be attributed."""
     return {"HARNESS_LINT": HARNESS_LINT, "HARNESS_FOCUS": HARNESS_FOCUS, "HARNESS_SAMPLES": HARNESS_SAMPLES,
-            "HARNESS_SBFL": HARNESS_SBFL, "HARNESS_EDIT_FORMAT": HARNESS_EDIT_FORMAT, "LLM_THINKING": LLM_THINKING,
+            "HARNESS_SBFL": HARNESS_SBFL, "HARNESS_EDIT_FORMAT": HARNESS_EDIT_FORMAT, "HARNESS_REPRO": HARNESS_REPRO,
+            "LLM_THINKING": LLM_THINKING,
             "LLM_THINKING_JSON": thinking_for("json"), "LLM_THINKING_PATCH": thinking_for("patch"),
             "LLM_SAMPLING": LLM_SAMPLING, "LLM_CONTEXT": LLM_CONTEXT,
             "LLM_THINK_TOKENS": LLM_THINK_TOKENS, "MAX_ATTEMPTS": MAX_ATTEMPTS, "planner_model": role_config("planner").model,

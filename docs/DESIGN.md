@@ -249,6 +249,9 @@ flipped one passes after the real fix.
 | WEAK | 1 to 4 pass, and exactly one of 5 and 6 fails | shown in prompts as a hint; cannot reject a patch |
 | NONE | otherwise (including when 5 and 6 both fail), after 2 rewrites | fallback route |
 
+If only 5 fails, the remaining rewrites are used too, because code can verify a quote; the best grade counts. If only 6
+fails, stop: trying until the second reading agrees would make it worthless.
+
 **If the script never ran a function that retrieval picked,** trust the script: add the functions it
 did run to the candidates and emit `retrieval_mismatch`.
 

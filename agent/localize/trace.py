@@ -13,6 +13,7 @@ from agent.schemas import CodeChunk, ContextBundle, ExecResult
 
 RUNNER_PATH = "/tmp/pp_trace.py"
 OUTPUT_PATH = "/tmp/pp_trace.json"
+PARTS_PATH = "/tmp/pp_parts.json"
 TRACE_TIMEOUT_S = 180
 TOP_FUNCTIONS = 5
 
@@ -49,6 +50,66 @@ finally:
 ''' % OUTPUT_PATH
 
 
+# D2: SETUP runs untraced, then BODY traced, in one namespace and with the script's own line numbers. Calls made while
+# a module is being imported are not counted: a `<module>` frame of any other file is then on the stack.
+BODY_RUNNER = '''\
+import __future__
+import json, os, sys, threading
+
+ROOT = "/testbed/"
+SCRIPT = ROOT + "repro_issue.py"
+counts = {}
+state = threading.local()
+
+
+def leave(frame, event, arg):
+    if event == "return":
+        state.imports -= 1
+    return leave
+
+
+def tracer(frame, event, arg):
+    if event != "call":
+        return None
+    code = frame.f_code
+    if code.co_name == "<module>" and code.co_filename != SCRIPT:
+        state.imports = getattr(state, "imports", 0) + 1
+        return leave
+    if getattr(state, "imports", 0) or code.co_name.startswith("<") or code.co_filename.startswith("<"):
+        return None
+    path = os.path.abspath(code.co_filename)
+    if path.startswith(ROOT) and path != SCRIPT:
+        key = (path[len(ROOT):], code.co_name, code.co_firstlineno)
+        counts[key] = counts.get(key, 0) + 1
+    return None
+
+
+with open("%s") as f:
+    parts = json.load(f)
+sys.path[0] = ROOT.rstrip("/")
+sys.argv = ["repro_issue.py"]
+space = {"__name__": "__main__", "__file__": SCRIPT}
+error = ""
+try:
+    setup = compile(parts["setup"], SCRIPT, "exec", 0, True)
+    flags = 0   # BODY keeps the `from __future__` settings of SETUP
+    for name in __future__.all_feature_names:
+        flags |= setup.co_flags & getattr(__future__, name).compiler_flag
+    body = compile("\\n" * parts["body_line"] + parts["body"], SCRIPT, "exec", flags, True)
+    exec(setup, space)
+    threading.settrace(tracer)
+    sys.settrace(tracer)
+    exec(body, space)
+except BaseException as e:
+    error = type(e).__name__ + ": " + str(e)[:300]
+finally:
+    sys.settrace(None)
+    threading.settrace(None)
+with open("%s", "w") as f:
+    json.dump({"calls": [[k[0], k[1], k[2], v] for k, v in counts.items()], "error": error}, f)
+''' % (PARTS_PATH, OUTPUT_PATH)
+
+
 class TracedCall(NamedTuple):
     file_path: str
     function: str
@@ -68,6 +129,17 @@ def trace_repro(sandbox: Tracer) -> list[TracedCall]:
     sandbox.exec(f"rm -f {OUTPUT_PATH}; python {RUNNER_PATH}", timeout=TRACE_TIMEOUT_S)
     rows = json.loads(sandbox.read_file(OUTPUT_PATH))
     return [TracedCall(*r) for r in rows if not is_test_path(r[0]) and r[0] != "repro_issue.py"]
+
+
+def trace_body(sandbox: Tracer, setup: str, body: str, body_line: int) -> tuple[list[TracedCall], str]:
+    """Non-test repo functions called while BODY ran, and the error that stopped it, if any.
+
+    `body_line` is the number of script lines before BODY."""
+    sandbox.write_file(PARTS_PATH, json.dumps({"setup": setup, "body": body, "body_line": body_line}))
+    sandbox.write_file(RUNNER_PATH, BODY_RUNNER)
+    sandbox.exec(f"rm -f {OUTPUT_PATH}; python {RUNNER_PATH}", timeout=TRACE_TIMEOUT_S)
+    out = json.loads(sandbox.read_file(OUTPUT_PATH))
+    return [TracedCall(*r) for r in out["calls"] if not is_test_path(r[0])], out["error"]
 
 
 def top_functions(trace: list[TracedCall], candidate_files: list[str], n: int = TOP_FUNCTIONS) -> list[TracedCall]:

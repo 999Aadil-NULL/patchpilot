@@ -67,7 +67,7 @@ def test_timeout_min_reaches_the_instance_and_defaults_to_40(monkeypatch, tmp_pa
     ids.write_text(json.dumps(["a__b-1"]))
     monkeypatch.setattr(run_batch, "IDS_PATH", ids)
     monkeypatch.setattr(run_batch, "OUT_DIR", tmp_path)
-    monkeypatch.setattr(run_batch, "run_instance", lambda iid, tag, timeout_s: seen.append(timeout_s) or dict(OLD_ROW))
+    monkeypatch.setattr(run_batch, "run_instance", lambda iid, tag, timeout_s, stop_after: seen.append(timeout_s) or dict(OLD_ROW))
     for i, extra in enumerate([[], ["--timeout-min", "90"]]):
         monkeypatch.setattr("sys.argv", ["run_batch", "--tag", f"t{i}", *extra])
         assert run_batch.main() == 0
@@ -79,7 +79,7 @@ def _main(monkeypatch, tmp_path, rows, *extra):
     """Run main() with fake issues; returns (exit code, saved ids)."""
     monkeypatch.setattr(run_batch, "OUT_DIR", tmp_path)
     monkeypatch.setattr(run_batch, "RUNS_DIR", tmp_path / "runs")
-    monkeypatch.setattr(run_batch, "run_instance", lambda iid, tag, t: {**OLD_ROW, **rows[iid], "instance_id": iid})
+    monkeypatch.setattr(run_batch, "run_instance", lambda iid, tag, t, stop_after: {**OLD_ROW, **rows[iid], "instance_id": iid})
     monkeypatch.setattr("sys.argv", ["run_batch", "--tag", "t", *extra])
     rc = run_batch.main()
     out = tmp_path / "t" / "batch_results.json"
