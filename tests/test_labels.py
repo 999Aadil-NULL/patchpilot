@@ -93,6 +93,12 @@ def test_a_run_without_a_saved_state_is_marked(tmp_path):
     assert r["stopped_before_patch"] and "stopped before PATCH; killed" in text and "| b__b-2 | not run | - |" in text
 
 
+def test_report_gives_mean_and_median_model_time(tmp_path):
+    rows = [{**make_run(tmp_path / str(i)), "model_s": s} for i, s in enumerate((10, 20, 90))]
+    text = L.report({"t": rows}, ["a__a-1"])
+    assert "| Model time per issue, mean | 40 s |" in text and "| Model time per issue, median | 20 s |" in text
+
+
 # ---------------------------------------------------------------- integrity
 def test_the_agent_imports_no_scripts_and_no_gold_data():
     for p in (ROOT / "agent").rglob("*.py"):

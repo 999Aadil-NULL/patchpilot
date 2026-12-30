@@ -12,6 +12,7 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
+from statistics import mean as average, median
 
 from agent.config import ROOT, RUNS_DIR
 from agent.dataset import get_raw
@@ -87,11 +88,11 @@ def report(got: dict[str, list[dict]], ids: list[str]) -> str:
     def total(name: str, key) -> str:
         return f"| {name} | " + " | ".join(f"{sum(bool(key(r)) for r in got[t])}/{n[t]}" for t in tags) + " |"
 
-    def mean(name: str, key: str, unit: str = "") -> str:
+    def stat(name: str, key: str, unit: str = "", f=average) -> str:
         cells = []
         for t in tags:
             v = [r[key] for r in got[t] if r.get(key) is not None]
-            cells.append(f"{sum(v) / len(v):,.0f}{unit}" if v else "-")
+            cells.append(f"{f(v):,.0f}{unit}" if v else "-")
         return f"| {name} | " + " | ".join(cells) + " |"
 
     head = f"| | {' | '.join(tags)} |\n|---|" + "---|" * len(tags)
@@ -108,8 +109,10 @@ def report(got: dict[str, list[dict]], ids: list[str]) -> str:
              total("Script passed a wrong patch", lambda r: r.get("script_passed_wrong")),
              total("Stopped before PATCH", lambda r: r["stopped_before_patch"]),
              total("Grading problem", lambda r: r.get("grading_problem")),
-             mean("PATCH prompt tokens, mean", "patch_prompt_tokens"), mean("Model time per issue, mean", "model_s", " s"),
-             mean("Wall time per issue, mean", "wall_s", " s"), "",
+             stat("PATCH prompt tokens, mean", "patch_prompt_tokens"),
+             stat("Model time per issue, mean", "model_s", " s"),
+             stat("Model time per issue, median", "model_s", " s", median),
+             stat("Wall time per issue, mean", "wall_s", " s"), "",
              "\\* Only the final attempt of a run is graded, so a correct earlier attempt would not be counted.", "",
              f"| Issue | {' | '.join(tags)} | Wall time |", "|---|" + "---|" * (len(tags) + 1)]
     for i in ids:
