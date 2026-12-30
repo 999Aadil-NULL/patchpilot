@@ -239,3 +239,8 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   sorted, and `flip` scripts run with a fixed hash seed. The crash lookup also gives the import line of a missing name.
 - D2b known limit: bugs about dict order are hidden, by the sorting and because equal dicts compare equal in any order.
   Only a program that stores the order itself (`list(d)`, `str(d)`) can show one.
+- Human decision, 2026-12-30, before any result of the D2b test was seen: `v1` scripts can no longer accept or reject a
+  patch. They are shown in prompts as an unverified hint, and the existing tests decide. Flag `HARNESS_V1_SCRIPT_VETO`:
+  `1` is the old behaviour and the default in code, new runs use `0`. Reason: 0 of 9 accepted `v1` scripts were good on the
+  15 `dev100` issues of D2. (On the 5 pilot issues, which D2 was tuned on, 3 of 4 were good.) The spec is in
+  `docs/DESIGN.md`; not built yet.

@@ -349,6 +349,41 @@ accepted or WEAK one, otherwise the last try. List which of them failed, or gave
 
 ---
 
+## `v1` scripts as a hint only (`HARNESS_V1_SCRIPT_VETO=0`)
+
+**Not built yet.** Decided by the human on 2026-12-30, before any result of the D2b test was seen. It does not depend on
+that result.
+
+**Why.** On the 15 dev issues of D2, 0 of the 9 `v1` scripts that our check accepted were good: all 9 also fail with the
+gold patch, so each would have rejected a correct patch.
+
+| Value | Meaning |
+|---|---|
+| `1` (default) | The old behaviour: an accepted `v1` script must pass after the patch |
+| `0` (all new runs) | A `v1` script can neither accept nor reject a patch. It is only shown, and the existing tests decide |
+
+The default in code stays `1`, so that all flags off is still the old pipeline. Run scripts for new runs set `0`, and
+`run_config` records the value. The flag has no effect with `HARNESS_REPRO=flip`.
+
+With `0`:
+- REPRODUCE runs as before and keeps the script our check accepts, but as a hint, not as `repro_script`.
+- PATCH shows the script and its failure on the current code as unverified: it may be wrong, and the fix does not have to
+  make it pass. The words "must pass after your fix" must not appear.
+- The script is not run after a patch. It has no part in whether an attempt is accepted, in the choice of the best
+  attempt, in the history for the next attempt, in REFLECT, or in any rewrite of the script.
+- An attempt is accepted if it applies and no existing test newly fails. If no related test is found, nothing can accept
+  it: the agent uses its remaining attempts and submits the best one, as it does today without a script.
+- `verification_mode` is always `regression_only`, and the dashboard calls the script an unverified hint.
+- `HARNESS_SBFL=1` traces an accepted script, so it has nothing to trace. Phase 4 runs have it off.
+
+**Tests:** with `0`, a failing script does not reject a patch, a passing script does not accept one, and a newly failing
+test still rejects it. The PATCH prompt has the hint wording. With `1`, prompts and decisions are the same as today.
+
+**Comparisons:** B1 and B2 ran with the old behaviour (`1`). A new run with `0` differs from them in this too, so say so
+wherever they are compared.
+
+---
+
 ## D3. Trace walk (`HARNESS_TRACE=1`, STRONG scripts only)
 
 Start at the CHECK line of the flipped script and walk back through the code that produced `got`.
