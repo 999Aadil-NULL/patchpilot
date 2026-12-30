@@ -1,0 +1,92 @@
+2026-12-29 18:19:42  === started (pid 36840, commit 9518a55)
+2026-12-29 18:19:42  B1 qwen7b: 1 of 1 issues to run, context 32768, sampling from the pipeline
+2026-12-29 18:19:48  B1 [1/1] django__django-11099: start (pass 1)
+2026-12-29 18:20:06  B1 [1/1] django__django-11099: 18 s  status=failed resolved=False attempts=0/0 applied  [LLMError: complete_json(Plan) failed after repair: no valid JSON object found in response (Invalid \escape: line 8 column 44 (char 657))]
+2026-12-29 18:20:07  B1 qwen7b: finished, 1 of 1 recorded
+2026-12-29 18:20:08  B2 ornith9b: 1 of 1 issues to run, context 49152, sampling {"ornith9b": {"temperature": 0.6, "top_p": 0.95, "top_k": 20}}
+2026-12-29 18:20:26  B2 [1/1] django__django-11099: start (pass 1)
+2026-12-29 18:22:49  B2 [1/1] django__django-11099: 143 s  status=failed resolved=True attempts=1/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-29 18:22:52  B2 ornith9b: finished, 1 of 1 recorded
+2026-12-29 18:22:52  === all done
+2026-12-30 06:12:00  === started (pid 2463, commit 097200f)
+2026-12-30 06:12:01  B1 qwen7b: 19 of 20 issues to run, context 32768, sampling from the pipeline
+2026-12-30 06:12:15  B1 [2/20] sympy__sympy-12481: start (pass 1)
+2026-12-30 06:26:33  B1 [2/20] sympy__sympy-12481: 858 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:26:36  B1 [3/20] pytest-dev__pytest-7432: start (pass 1)
+2026-12-30 06:30:11  B1 [3/20] pytest-dev__pytest-7432: 215 s  status=failed resolved=False attempts=3/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:30:12  B1 [4/20] django__django-13551: start (pass 1)
+2026-12-30 06:31:36  B1 [4/20] django__django-13551: 84 s  status=awaiting_review resolved=False attempts=1/1 applied
+2026-12-30 06:31:37  B1 [5/20] django__django-12184: start (pass 1)
+2026-12-30 06:37:23  B1 [5/20] django__django-12184: 346 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:37:24  B1 [6/20] django__django-14016: start (pass 1)
+2026-12-30 06:39:21  B1 [6/20] django__django-14016: 117 s  status=failed resolved=False attempts=2/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:39:23  B1 [7/20] sympy__sympy-18698: start (pass 1)
+2026-12-30 06:45:01  B1 [7/20] sympy__sympy-18698: 338 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:45:02  B1 [8/20] sympy__sympy-12171: start (pass 1)
+2026-12-30 06:48:50  B1 [8/20] sympy__sympy-12171: 228 s  status=failed resolved=False attempts=2/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:48:51  B1 [9/20] sympy__sympy-12236: start (pass 1)
+2026-12-30 06:50:09  B1 [9/20] sympy__sympy-12236: 78 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:50:10  B1 [10/20] pytest-dev__pytest-7220: start (pass 1)
+2026-12-30 06:51:24  B1 [10/20] pytest-dev__pytest-7220: 74 s  status=awaiting_review resolved=False attempts=1/1 applied
+2026-12-30 06:51:25  B1 [11/20] pytest-dev__pytest-11148: start (pass 1)
+2026-12-30 06:52:41  B1 [11/20] pytest-dev__pytest-11148: 76 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:52:42  B1 [12/20] pallets__flask-4992: start (pass 1)
+2026-12-30 06:55:39  B1 [12/20] pallets__flask-4992: 177 s  status=failed resolved=False attempts=3/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:55:39  B1 [13/20] sympy__sympy-21612: start (pass 1)
+2026-12-30 06:59:36  B1 [13/20] sympy__sympy-21612: 237 s  status=failed resolved=False attempts=2/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 06:59:38  B1 [14/20] pytest-dev__pytest-6116: start (pass 1)
+2026-12-30 07:03:26  B1 [14/20] pytest-dev__pytest-6116: 228 s  status=failed resolved=False attempts=2/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:03:27  B1 [15/20] django__django-14155: start (pass 1)
+2026-12-30 07:05:57  B1 [15/20] django__django-14155: 150 s  status=failed resolved=False attempts=2/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:05:58  B1 [16/20] django__django-11001: start (pass 1)
+2026-12-30 07:11:43  B1 [16/20] django__django-11001: 345 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:11:44  B1 [17/20] sympy__sympy-15345: start (pass 1)
+2026-12-30 07:13:42  B1 [17/20] sympy__sympy-15345: 118 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:13:44  B1 [18/20] sympy__sympy-15011: start (pass 1)
+2026-12-30 07:16:04  B1 [18/20] sympy__sympy-15011: 140 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:16:05  B1 [19/20] django__django-16408: start (pass 1)
+2026-12-30 07:19:11  B1 [19/20] django__django-16408: 186 s  status=failed resolved=False attempts=1/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:19:12  B1 [20/20] pytest-dev__pytest-9359: start (pass 1)
+2026-12-30 07:21:19  B1 [20/20] pytest-dev__pytest-9359: 127 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:21:22  B1 qwen7b: finished, 20 of 20 recorded
+2026-12-30 07:21:23  B2 ornith9b: 19 of 20 issues to run, context 49152, sampling {"ornith9b": {"temperature": 0.6, "top_p": 0.95, "top_k": 20}}
+2026-12-30 07:21:44  B2 [2/20] sympy__sympy-12481: start (pass 1)
+2026-12-30 07:27:56  B2 [2/20] sympy__sympy-12481: 372 s  status=failed resolved=True attempts=2/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:27:59  B2 [3/20] pytest-dev__pytest-7432: start (pass 1)
+2026-12-30 07:39:27  B2 [3/20] pytest-dev__pytest-7432: 688 s  status=failed resolved=False attempts=0/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:39:28  B2 [4/20] django__django-13551: start (pass 1)
+2026-12-30 07:42:49  B2 [4/20] django__django-13551: 201 s  status=failed resolved=False attempts=3/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:42:50  B2 [5/20] django__django-12184: start (pass 1)
+2026-12-30 07:45:36  B2 [5/20] django__django-12184: 166 s  status=failed resolved=True attempts=1/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:45:36  B2 [6/20] django__django-14016: start (pass 1)
+2026-12-30 07:51:12  B2 [6/20] django__django-14016: 336 s  status=failed resolved=True attempts=1/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:51:13  B2 [7/20] sympy__sympy-18698: start (pass 1)
+2026-12-30 07:55:12  B2 [7/20] sympy__sympy-18698: 239 s  status=failed resolved=False attempts=1/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:55:12  B2 [8/20] sympy__sympy-12171: start (pass 1)
+2026-12-30 07:57:34  B2 [8/20] sympy__sympy-12171: 142 s  status=failed resolved=False attempts=2/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 07:57:35  B2 [9/20] sympy__sympy-12236: start (pass 1)
+2026-12-30 08:00:08  B2 [9/20] sympy__sympy-12236: 153 s  status=failed resolved=False attempts=1/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 08:00:09  B2 [10/20] pytest-dev__pytest-7220: start (pass 1)
+2026-12-30 08:02:34  B2 [10/20] pytest-dev__pytest-7220: 145 s  status=failed resolved=False attempts=1/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 08:02:35  B2 [11/20] pytest-dev__pytest-11148: start (pass 1)
+2026-12-30 08:08:33  B2 [11/20] pytest-dev__pytest-11148: 358 s  status=failed resolved=False attempts=2/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 08:08:34  B2 [12/20] pallets__flask-4992: start (pass 1)
+2026-12-30 08:10:12  B2 [12/20] pallets__flask-4992: 98 s  status=awaiting_review resolved=False attempts=1/1 applied
+2026-12-30 08:10:12  B2 [13/20] sympy__sympy-21612: start (pass 1)
+2026-12-30 08:13:44  B2 [13/20] sympy__sympy-21612: 212 s  status=failed resolved=False attempts=1/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 08:13:46  B2 [14/20] pytest-dev__pytest-6116: start (pass 1)
+2026-12-30 08:17:16  B2 [14/20] pytest-dev__pytest-6116: 210 s  status=failed resolved=False attempts=3/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 08:17:17  B2 [15/20] django__django-14155: start (pass 1)
+2026-12-30 08:20:40  B2 [15/20] django__django-14155: 203 s  status=awaiting_review resolved=False attempts=1/3 applied
+2026-12-30 08:20:40  B2 [16/20] django__django-11001: start (pass 1)
+2026-12-30 08:28:04  B2 [16/20] django__django-11001: 444 s  status=awaiting_review resolved=False attempts=1/3 applied
+2026-12-30 08:28:05  B2 [17/20] sympy__sympy-15345: start (pass 1)
+2026-12-30 08:28:34  B2 [17/20] sympy__sympy-15345: 29 s  status=failed resolved=False attempts=0/0 applied  [LLMError: complete_json(Plan) failed after repair: no valid JSON object found in response (Invalid \escape: line 4 column 404 (char 579))]
+2026-12-30 08:28:36  B2 [18/20] sympy__sympy-15011: start (pass 1)
+2026-12-30 08:30:51  B2 [18/20] sympy__sympy-15011: 135 s  status=awaiting_review resolved=False attempts=1/1 applied
+2026-12-30 08:30:51  B2 [19/20] django__django-16408: start (pass 1)
+2026-12-30 08:38:54  B2 [19/20] django__django-16408: 483 s  status=failed resolved=False attempts=3/3 applied  [no attempt passed verification after 3 attempt(s)]
+2026-12-30 08:38:55  B2 [20/20] pytest-dev__pytest-9359: start (pass 1)
+2026-12-30 08:41:43  B2 [20/20] pytest-dev__pytest-9359: 168 s  status=awaiting_review resolved=False attempts=2/3 applied
+2026-12-30 08:41:46  B2 ornith9b: finished, 20 of 20 recorded
+2026-12-30 08:41:46  === all done

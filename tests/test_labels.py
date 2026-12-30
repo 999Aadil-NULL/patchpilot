@@ -83,6 +83,7 @@ def test_correct_but_rejected_and_wrong_but_accepted(tmp_path):
     c = make_run(tmp_path / "c", status="awaiting_review")
     assert a["rejected_correct"] and not a["script_passed_wrong"] and not a["agent_verified"]
     assert b["script_passed_wrong"] and b["agent_verified"] and not b["rejected_correct"]
+    assert a["accepted_wrong"] is False and b["accepted_wrong"] and c["accepted_wrong"]
     assert c["regression_only"] and not c["agent_verified"] and not c["script_passed_wrong"]
 
 

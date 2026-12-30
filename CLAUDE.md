@@ -110,7 +110,7 @@ and the thinking mode in `run_config`.
 | S0 archive, remove hints, script audit | done | `git log --grep "^S0:"` | Hints out of all prompts. `dev100`: 100 of 194 eligible. Audit in `results/repro_audit.md`: 1 of 14 scripts right, 9 wrong, 4 with no failure; of the 8 our check accepted, 1 was right |
 | S1 models and smoke test (GATE) | done, at GATE | `git log --grep "^S1:"` | Usable PATCH edits on 5 dev prompts: qwen7b 4/5; ornith9b 3/5 thinking off, 2/5 on (6144), 2/5 on (12288). moe35b: see S1b. See `results/s1/` |
 | S1b edit tool, 10 dev prompts, moe35b retry | done | `git log --grep "^S1b:"` | Usable PATCH edits on 10 dev prompts: ornith9b `text` 6/10, ornith9b `tool` 6/10, qwen7b `text` 6/10. By the fixed rule ornith9b keeps `text`, thinking off. moe35b on hold. See `results/s1/dev_compare_s1b.md` |
-| S2 failure labels and baselines (GATE) | in progress | `git log --grep "^S2:"` | Labels, saved prompts and states are built. B1 (`p4-b1-qwen7b`) and B2 (`p4-b2-ornith9b`) run with `scripts/run_baselines.sh` |
+| S2 failure labels and baselines (GATE) | done, at GATE | `git log --grep "^S2:"` | eval20. B1 qwen7b: 0/20 resolved, 7 wrong_file, 4 code_not_shown, 2 not_applied, 7 wrong_fix. B2 ornith9b: 4/20 resolved, 5 / 2 / 1 / 8. Our checks rejected all 4 correct patches and accepted 5 wrong ones (B2), 2 wrong ones (B1). See `results/s2/labels.md` |
 | S3 same-prompt patch test (GATE) | todo | | |
 | D1 retrieval v2 | todo | | |
 | D2 flipped reproduction (GATE) | todo | | |
@@ -179,3 +179,10 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   tokens for one.
 - `run_batch --infra-retry` does not record an issue that failed because of the model server, Docker or a crash in
   grading. LLM timeouts are recorded as results.
+- S2: ornith9b's 4 correct patches were all rejected by our own checks. Two scripts died on their own error before and
+  after the patch (django-11099, django-14016); two patches made an existing test newly fail that official grading
+  does not count (sympy-12481, django-12184). All 5 patches our checks accepted were wrong.
+- S2: invalid JSON in PLAN (a regex backslash that is not escaped) ended one issue per model: django-11099 (B1) and
+  sympy-15345 (B2). Left as it is, because it was seen on eval20. Look for it on dev100 before changing the parser.
+- `NO PARSEABLE TEST OUTPUT` in grading: in all 4 B1 cases the patch had broken the code so that the tests could not
+  start. These are valid "not resolved" results.
