@@ -288,6 +288,59 @@ scripts are good. Prompts may be tuned only on `dev100` issues outside these 15.
 
 ---
 
+## D2b. Flipped reproduction, second and last version (`HARNESS_REPRO=flip`)
+
+D2 gave no STRONG script on its 15 issues. Of 32 failures of check 2, 19 were crashes and 13 a wrong guess of `got`.
+Causes of the 19 crashes: wrong use of the API 11, project setup 6, wrong import 1, missing table 1. D2b replaces how the
+script is written. Checks, grades, labels, the retry rule for checks 5 and 6 and everything after REPRODUCE stay as in D2.
+
+**A. SETUP comes from our code, for Django only.** The model writes only BODY, with its own imports. The Django starter
+runs before BODY. It configures settings and an in-memory database, registers `demo` as a real app, makes `demo` the
+default app of models defined in the script, and offers `create_tables()`, which creates the tables of all models. It
+must work on every Django version in the images and holds only general knowledge of Django. Other repos get no starter.
+Calls made inside `create_tables()` are setup and do not count for check 4.
+
+**B. Observe first.**
+1. WRITE: the model writes BODY, which sets `got`.
+2. RUN: code runs it on the buggy code and reads the real `got`, or the exception.
+3. JUDGE, a separate call: it sees the issue, BODY and what happened, and answers whether this is the bug from the
+   issue, what EXPECTED is, and which QUOTE supports it.
+4. BUGGY is the observed value. If the bug is an uncaught exception, code wraps BODY so that `got` becomes the name of
+   the exception type.
+
+Code sends these back to WRITE without asking JUDGE: `got` is missing or no plain literal, or BODY fails with a
+`SyntaxError` or `NameError` of its own.
+
+**C. More to work from.** WRITE also sees the code blocks of the issue and one short existing test that uses a function
+or class retrieval picked. The test is found by code, in the repo at the base commit. No fitting test: leave it out.
+
+**D. Help after a crash.** WRITE gets the traceback and the failing line. Code also looks up the repo function or class
+called on that line and adds its signature, the first lines of its docstring and one real use from the repo, up to 400
+tokens. If it is not found, or not clearly one definition, leave it out. No extra model call. At most 3 rewrites per
+issue, for all reasons together. If only the answer of JUDGE is unusable (a part is missing, EXPECTED is no literal, or
+only check 5 fails), JUDGE is asked again about the same BODY, and this counts as a rewrite.
+
+**Check 7** is new: JUDGE says that what happened is the bug from the issue. Check 2 now also covers crashes that are not
+the bug.
+
+**Before using the model,** test the starter in a real container of every Django version in `dev100` images we have.
+
+**Development** uses only dev issues that were read before: the 15 of D2, the 5 of its pilot and the 10 of S1b.
+
+**Test, once:** the next 15 issues in the seed 2027 order of `dev100` that were not used before (`data/dev15b.json`), gold
+check first. Nothing changes after it starts. `v1` runs on the same issues.
+
+**Rule, fixed before the runs:** accept `flip` if at least 4 of the 15 issues get a good STRONG script, at least 3 in 4
+STRONG scripts are good, and it gives more good accepted scripts than `v1` on the same 15 issues. If it misses this, `flip`
+stays off and D1 is next. **GATE.**
+
+**Report** the tables of D2, in total and per repo. One extra measurement, offline, that changes nothing: for each issue
+and for both modes, did the final script call a function that the gold patch changes, on the buggy code? Imports and
+setup (the starter, `settings.configure()`, `django.setup()`, `create_tables()`) do not count. The final script is the
+accepted or WEAK one, otherwise the last try. List which of them failed, or gave the wrong result, because of the real bug.
+
+---
+
 ## D3. Trace walk (`HARNESS_TRACE=1`, STRONG scripts only)
 
 Start at the CHECK line of the flipped script and walk back through the code that produced `got`.

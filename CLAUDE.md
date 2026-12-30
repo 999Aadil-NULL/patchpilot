@@ -120,6 +120,7 @@ and the thinking mode in `run_config`.
 | S3 same-prompt patch test (GATE) | skipped | | moe35b failed its final check (`results/s1/moe35b-check.json`), so there is nothing to compare |
 | D1 retrieval v2 | todo | | |
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
+| D2b flipped reproduction, last version (GATE) | spec done | `git log --grep "^D2b:"` | Same flag `HARNESS_REPRO=flip`; replaces how D2 wrote scripts |
 | D3 trace walk | todo | | |
 | D4 patch in steps | todo | | |
 | D5 before/after check | todo | | |
@@ -227,3 +228,8 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   `failed`; sympy-21379 STRONG, but no patch applied, `failed`. So `verified`, `needs_review`, the extra attempt and
   REFLECT under `flip` have run only in unit tests. django-12286 was STRONG in the pilot and WEAK here: the second reading
   answered `'E004'` instead of `[]`. Grades vary between runs.
+- D2b (human decision, 2026-12-30): change A, starters written by our code, was narrowed from five repos to Django only.
+  This was decided after seeing the crash counts of D2 (7 of 19 setup or import, all setup crashes in Django) and before
+  any D2b test. The rule, the 15 new issues and the rest were left as they were.
+- D2b test issues: the next in the seed 2027 order of `dev100`, without issues used before. That skips sympy-21379 (D2
+  pilot) and django-16400 (S1b prompt).
