@@ -4,7 +4,7 @@ One label per issue, the first that applies. Counts, not percentages: one issue 
 
 | | p4-b1-qwen7b | p4-b2-ornith9b |
 |---|---|---|
-| **resolved** | 0/20 | 4/20 |
+| **resolved** | 0/20 | 4/20 official, 3 hold up |
 | wrong_file | 7/20 | 5/20 |
 | code_not_shown | 4/20 | 2/20 |
 | not_applied | 2/20 | 1/20 |
@@ -63,3 +63,4 @@ Notes:
 - p4-b1-qwen7b, django__django-11001: NO PARSEABLE TEST OUTPUT
 - p4-b1-qwen7b, django__django-16408: NO PARSEABLE TEST OUTPUT
 - p4-b2-ornith9b, sympy__sympy-15345: stopped before PATCH; LLMError: complete_json(Plan) failed after repair: no valid JSON object found in response (Invalid \escape: line 4 column 404 (char 579))
+- p4-b2-ornith9b, django__django-12184: resolved officially, but does not hold up: the patch drops the first positional URL argument, and official grading never runs tests/urlpatterns_reverse, where existing tests fail.

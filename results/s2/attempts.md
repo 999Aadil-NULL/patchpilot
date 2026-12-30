@@ -5,10 +5,12 @@ never sees. An attempt marked `partial` had apply errors, so its diff holds only
 
 | | p4-b1-qwen7b | p4-b2-ornith9b |
 |---|---|---|
-| Official: submitted attempt correct | 0/20 | 4/20 |
-| Any attempt correct | 0/20 | 4/20 |
+| Official: submitted attempt correct | 0/20 | 4/20 official, 3 hold up |
+| Any attempt correct | 0/20 | 4/20 official, 3 hold up |
 | Correct attempt exists, but another was submitted | 0/20 | 0/20 |
 | - of these, an earlier correct attempt was replaced | 0/20 | 0/20 |
+
+p4-b2-ornith9b, django__django-12184: the patch drops the first positional URL argument, and official grading never runs tests/urlpatterns_reverse, where existing tests fail.
 
 ## p4-b1-qwen7b
 

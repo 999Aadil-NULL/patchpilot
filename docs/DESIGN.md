@@ -127,7 +127,8 @@ per issue.
 ## S3. Same-prompt patch test (GATE)
 
 **Skipped (2026-12-30).** `moe35b` failed its final check: Windows fell to 558 MB of free RAM while generating, and the
-rule was 1,536 MB. It is dropped for good. `ornith9b` with thinking off and text edits writes the patches. The rest of
+rule was 1,536 MB. VS Code and Docker had been opened during the check, and that is the reason it stays dropped: a model
+that struggles as soon as they open is not practical here. `ornith9b` with thinking off and text edits writes the patches. The rest of
 this section is kept as the record of what was planned.
 
 Question: is the MoE really better at writing patches? Everything except the patching model stays
@@ -263,13 +264,24 @@ store the newly failing tests and show them with their output: the reviewer deci
 behaviour (sympy-12481 in S2) or the patch broke something (django-12184 in S2).
 
 **Final patch:** the attempt with the best label, not the last one. Order: `verified`, `needs_review`,
-`low_confidence`, `failed`. On a tie, take the later attempt. Test every pair of labels, and a tie. This applies with
-`flip`; `v1` keeps its own choice.
+`low_confidence`, `failed`. On a tie, take the later attempt, except between two `needs_review` attempts: fewest newly
+failing tests, then the earlier attempt. Test every pair of labels, and the ties. This applies with `flip`; `v1` keeps
+its own choice.
+
+**When to stop:** at `verified` or `low_confidence` (another attempt would have nothing new to work from). After a first
+`needs_review`, make one more attempt that sees the newly failing tests, then stop, whatever its label. Never more
+than `MAX_ATTEMPTS` in total.
 
 **Test on 15 `dev100` issues**, chosen by seed 2027. Run the oracle gold check on them first and replace
 any that fail. Report STRONG, WEAK and NONE counts for `v1`
 and `flip`. Then, offline only, run each script against the gold patch: a good script fails before
-it and passes after it. Report how many STRONG scripts are good. **GATE.**
+it and passes after it. Report how many STRONG scripts are good.
+
+An "accepted" script is one that may reject a patch: for `v1` a script our old check accepted, for `flip` only a STRONG
+one. WEAK scripts are checked and reported separately and never count as accepted.
+
+**Rule, fixed before the runs:** `flip` is accepted if it gives more good scripts than `v1`, and at least 3 in 4 STRONG
+scripts are good. Prompts may be tuned only on `dev100` issues outside these 15. **GATE.**
 
 ---
 
@@ -344,7 +356,9 @@ the most-called functions (what `HARNESS_SBFL` uses today) and against retrieval
 the dashboard. The dashboard must show a status it does not know as plain text, not fail. (D3 adds the
 first one.) With `steps` on, REFLECT is not called; DIAGNOSE does its job.
 
-**Test on the 15 issues from D2:** labels for `v1` and `steps`, model calls and wall time per issue.
+**Test on the 15 issues from D2:** labels for `v1` and `steps`, model calls and wall time per issue. Also compare `text`
+and `tool` edits (`HARNESS_EDIT_FORMAT`) on dev issues by graded patches, because S3 was skipped and S1b compared only
+whether edits applied. Fix the decision rule before the runs.
 
 ---
 
@@ -369,7 +383,8 @@ variants, and a patch that special-cases `'aadil\n'` must be flagged.
 ## D6. Final comparison and README
 
 Run `eval20` once per row, adding one part at a time, with `ornith9b` (thinking off, text edits; S3 was skipped):
-B2 (all off, 4/20), + D2, + D1, + D3, + D4 and D5.
+B2 (all off: 4/20 official, 3 hold up, because the django-12184 patch drops the first positional URL argument and
+official grading does not test that), + D2, + D1, + D3, + D4 and D5.
 
 Report per row: resolved, failure labels, result labels, correct but rejected, mean time. State that
 20 issues is too few for small differences to mean anything, and list every post hoc change.

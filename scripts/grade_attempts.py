@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from agent.config import ROOT, RUNS_DIR
 from agent.schemas import RunState
+from scripts.label_failures import OFFICIAL_BUT_WRONG, hold_up
 
 OUT = ROOT / "results" / "s2" / "attempt_grades.json"
 WORKERS = 2      # no model is loaded while grading; more would not fit in memory
@@ -119,7 +120,9 @@ def report(got: dict[str, list[dict]], grades: dict[str, dict]) -> str:
     for name, k in (("Official: submitted attempt correct", "official"), ("Any attempt correct", "any"),
                     ("Correct attempt exists, but another was submitted", "missed"),
                     ("- of these, an earlier correct attempt was replaced", "replaced")):
-        lines.append(f"| {name} | " + " | ".join(f"{len(sums[t][k])}/{len(got[t])}" for t in got) + " |")
+        lines.append(f"| {name} | " + " | ".join(f"{len(sums[t][k])}/{len(got[t])}" + (hold_up(t, sums[t][k])
+                     if k in ("official", "any") else "") for t in got) + " |")
+    lines += [""] + [f"{t}, {i}: {why}." for (t, i), why in OFFICIAL_BUT_WRONG.items() if t in got]
     for t, rows in got.items():
         lines += ["", f"## {t}", "", "| Issue | Attempts, in order | Submitted |", "|---|---|---|"]
         for r in rows:

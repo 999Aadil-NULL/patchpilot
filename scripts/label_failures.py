@@ -19,6 +19,10 @@ from agent.dataset import get_raw
 from agent.schemas import RunState
 from scripts.gold_lines import gold_files, missing
 
+# Patches that pass official grading but break behaviour it does not test. Found by reading them; the official count stays.
+OFFICIAL_BUT_WRONG = {("p4-b2-ornith9b", "django__django-12184"):
+                      "the patch drops the first positional URL argument, and official grading never runs "
+                      "tests/urlpatterns_reverse, where existing tests fail"}
 LABELS = ("resolved", "wrong_file", "code_not_shown", "not_applied", "wrong_fix")
 
 
@@ -81,6 +85,12 @@ def label_tag(tag: str) -> list[dict]:
     return out
 
 
+def hold_up(tag: str, resolved: list[str]) -> str:
+    """How a count of officially correct patches is written: '4/20 official, 3 hold up' needs the suffix."""
+    bad = sum((tag, i) in OFFICIAL_BUT_WRONG for i in resolved)
+    return f" official, {len(resolved) - bad} hold up" if bad else ""
+
+
 def report(got: dict[str, list[dict]], ids: list[str]) -> str:
     tags = list(got)
     by = {t: {r["instance_id"]: r for r in got[t]} for t in tags}
@@ -101,7 +111,9 @@ def report(got: dict[str, list[dict]], ids: list[str]) -> str:
     lines = ["# S2: failure labels on eval20", "",
              "One label per issue, the first that applies. Counts, not percentages: one issue is 5 points.", "", head,
              *(f"| {'**' + lab + '**' if lab == 'resolved' else lab} | "
-               + " | ".join(f"{count[t][lab]}/{n[t]}" for t in tags) + " |" for lab in LABELS),
+               + " | ".join(f"{count[t][lab]}/{n[t]}" + (hold_up(t, [r["instance_id"] for r in got[t] if r["label"] == lab])
+                                                      if lab == "resolved" else "") for t in tags) + " |"
+               for lab in LABELS),
              "", "Also recorded:", "", head,
              total("Script accepted by our check", lambda r: r.get("script_valid")),
              total("Agent-verified (old rule: script and tests pass)", lambda r: r.get("agent_verified")),
@@ -127,6 +139,8 @@ def report(got: dict[str, list[dict]], ids: list[str]) -> str:
                  f"{r['cached_calls']} cached calls, so its time is too low" if r.get("cached_calls") else "") if x)
              for t in tags for r in got[t]]
     notes = [x for x in notes if not x.endswith(": ")]
+    notes += [f"- {t}, {i}: resolved officially, but does not hold up: {why}." for (t, i), why in OFFICIAL_BUT_WRONG.items()
+              if t in tags]
     return "\n".join(lines + (["", "Notes:", "", *notes] if notes else [])) + "\n"
 
 

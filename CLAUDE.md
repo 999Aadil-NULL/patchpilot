@@ -69,7 +69,9 @@ reporting the old "agent-verified" and "regression only" fields.
 | `failed` | Anything else |
 
 The final patch is the attempt with the best label, not the last attempt. Order: `verified`, `needs_review`,
-`low_confidence`, `failed`. On a tie, take the later attempt.
+`low_confidence`, `failed`. On a tie, take the later attempt; between two `needs_review` attempts take the one
+with the fewest newly failing tests, then the earlier one. After a first `needs_review`, one more attempt sees the
+newly failing tests, then the loop stops.
 
 With `flip` on, only the human may excuse a newly failing test. The model may say it looks expected;
 that is shown to the reviewer and does not change the label.
@@ -114,7 +116,7 @@ and the thinking mode in `run_config`.
 | S0 archive, remove hints, script audit | done | `git log --grep "^S0:"` | Hints out of all prompts. `dev100`: 100 of 194 eligible. Audit in `results/repro_audit.md`: 1 of 14 scripts right, 9 wrong, 4 with no failure; of the 8 our check accepted, 1 was right |
 | S1 models and smoke test (GATE) | done, at GATE | `git log --grep "^S1:"` | Usable PATCH edits on 5 dev prompts: qwen7b 4/5; ornith9b 3/5 thinking off, 2/5 on (6144), 2/5 on (12288). moe35b: see S1b. See `results/s1/` |
 | S1b edit tool, 10 dev prompts, moe35b retry | done | `git log --grep "^S1b:"` | Usable PATCH edits on 10 dev prompts: ornith9b `text` 6/10, ornith9b `tool` 6/10, qwen7b `text` 6/10. By the fixed rule ornith9b keeps `text`, thinking off. moe35b dropped later, see S3. See `results/s1/dev_compare_s1b.md` |
-| S2 failure labels and baselines (GATE) | done, at GATE | `git log --grep "^S2:"` | eval20. B1 qwen7b: 0/20 resolved, 7 wrong_file, 4 code_not_shown, 2 not_applied, 7 wrong_fix. B2 ornith9b: 4/20 resolved, 5 / 2 / 1 / 8. Our checks rejected all 4 of these (django-12184 rightly, see section 7) and accepted 5 wrong patches (B2), 2 (B1). See `results/s2/labels.md` |
+| S2 failure labels and baselines (GATE) | done, at GATE | `git log --grep "^S2:"` | eval20. B1 qwen7b: 0/20 resolved, 7 wrong_file, 4 code_not_shown, 2 not_applied, 7 wrong_fix. B2 ornith9b: 4/20 official, 3 hold up (django-12184 drops the first positional URL argument, which official grading does not test), 5 / 2 / 1 / 8. Our checks rejected all 4 of these (django-12184 rightly, see section 7) and accepted 5 wrong patches (B2), 2 (B1). See `results/s2/labels.md` |
 | S3 same-prompt patch test (GATE) | skipped | | moe35b failed its final check (`results/s1/moe35b-check.json`), so there is nothing to compare |
 | D1 retrieval v2 | todo | | |
 | D2 flipped reproduction (GATE) | todo | | |
@@ -193,13 +195,17 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - `moe35b` is dropped for good. The final check on 2026-12-30 (WSL at 9 GB, `--n-cpu-moe 22`, direct I/O) gave FAIL:
   Windows fell to 558 MB free while generating (rule: 1,536), the slowest 3 seconds ran at 17.5 tokens/s and WSL swapped
   3.5 GB. The conditions did not hold to the end: VS Code and Docker Desktop were started about 10 seconds after the
-  check began, and status commands ran during it. The script checks the conditions only before it starts.
+  check began, and status commands ran during it. The script checks the conditions only before it starts. It stays
+  dropped anyway (human decision, 2026-12-30): a model that struggles as soon as VS Code or Docker opens is not
+  practical on this machine.
 - Correction to the S2 note above: only 3 of the 4 rejections were mistakes of our checks. On django-12184 the
   rejection was right. The patch drops the first positional URL argument (`match.groups()[1:]`), so `/no_kwargs/42/37/`
-  loses `42`. Official grading passes it because it never runs `tests/urlpatterns_reverse`. The official count stays 4/20.
+  loses `42`. Official grading passes it because it never runs `tests/urlpatterns_reverse`. B2 is therefore
+  recorded as "4/20 official, 3 hold up".
 - On sympy-12481 the failing test (`test_args`) does expect the old behaviour: it wants a `ValueError` for
   `Permutation([[1], [1, 2]])`, which the issue asks to allow. The official fix removes that line from the test.
 - Every attempt of B1 and B2 is graded in `results/s2/attempts.md` (21 more gradings; exact copies share a grade). No
-  correct attempt was replaced by a wrong one: "any attempt correct" is also 0/20 and 4/20. The old pipeline already
+  correct attempt was replaced by a wrong one: "any attempt correct" is also 0/20 and 4/20 official
+  (3 hold up: see django-12184 above). The old pipeline already
   submitted its best attempt, not its last. On sympy-12481, django-12184 and django-14016 the agent went on after a
   correct attempt, because our checks had rejected it, and got nothing better.
