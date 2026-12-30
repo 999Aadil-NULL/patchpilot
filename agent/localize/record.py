@@ -40,7 +40,7 @@ type_dict = type.__dict__["__dict__"].__get__
 
 
 class Call(object):
-    __slots__ = ("id", "code", "line", "step", "seen", "seg", "raised", "gen", "want", "self_id")
+    __slots__ = ("id", "code", "line", "step", "seen", "seg", "raised", "gen", "want", "self_id", "parent", "child")
 
 
 step = picked_steps = n_calls = skip = 0
@@ -52,7 +52,8 @@ calls, segs, lines, sets, attrs, muts, excs = [], [], [], [], [], [], []
 sizes = {}      # id(container) -> length when last seen
 objects = {}    # id(self) -> (type, {attribute: (id, length)})
 readers = {}    # type -> how to read its attributes without its own code
-last_exc, open_calls = None, []
+origins = {}    # id(traceback entry) -> number in excs of the place that raised it
+open_calls = []
 
 
 def what(code):
@@ -194,7 +195,7 @@ def tracer(frame, event, arg):
                 files.append(rel)
             if len(calls) < 2 * LIMIT:
                 calls.append([rec.id, code.co_name, file_no[rel], code.co_firstlineno])
-    rec.raised, rec.seg = False, None
+    rec.raised, rec.seg, rec.parent, rec.child = False, None, parent, None
     active[id(frame)] = rec
     if MODE != "count" and len(segs) < 2 * LIMIT:
         rec.seg = [rec.id, parent.id if parent else -1, parent.step if parent else 0, step, None, None, None, None]
@@ -216,7 +217,7 @@ def leave(frame, event, arg):
 
 
 def local(frame, event, arg):
-    global step, picked_steps, last_exc, open_calls
+    global step, picked_steps, open_calls
     rec = active.get(id(frame))
     if rec is None:
         return None
@@ -240,8 +241,18 @@ def local(frame, event, arg):
         if arg[0] is StopIteration or arg[0] is GeneratorExit:
             return local
         rec.raised = True
-        if id(arg[1]) != last_exc or arg[1] is None:
-            last_exc = id(arg[1])
+        # Raised here, or passed on by a call? Its traceback then goes on into the frame that raised it. The exception
+        # object is no help: up to Python 3.11 it can be replaced on the way.
+        first, tb = None, arg[2].tb_next if arg[2] is not None else None
+        while tb is not None:
+            k = origins.get(id(tb))
+            if k is not None and excs[k][2] == tb.tb_lineno:
+                first = k
+            tb = tb.tb_next
+        if first is not None and rec.child is not None and rec.child[7] == ["None"]:
+            rec.child[6] = "raise"      # it ran a `with` or `finally` on the way out, which looks like a return
+        if first is None:
+            first = origins[id(arg[2])] = len(excs)
             if MODE == "count":
                 open_calls, f = [], frame
                 while f is not None:
@@ -249,8 +260,7 @@ def local(frame, event, arg):
                     if r is not None and r.code is f.f_code:
                         open_calls.append(r.id)
                     f = f.f_back
-            else:
-                excs.append([rec.step, rec.id, frame.f_lineno, type_name(arg[0])])
+        excs.append([rec.step, rec.id, frame.f_lineno, type_name(arg[0]), first])
     elif event == "return":
         if MODE != "count":
             if rec.want or step > TOTAL - TAIL:
@@ -258,6 +268,8 @@ def local(frame, event, arg):
             if rec.seg is not None:
                 ended = "raise" if rec.raised and arg is None else "return"
                 rec.seg[4:] = [rec.step, rec.line, ended, token(arg)]
+                if rec.parent is not None:
+                    rec.parent.child = rec.seg
         active.pop(id(frame), None)
         if rec.gen:
             resting[id(frame)] = rec
@@ -303,7 +315,8 @@ class Trace:
     """`calls`: [id, function, file number, first line]. `segs`, one per call, or per value of a generator: [call, caller,
     caller's step, first step, last step, last line, return | raise, value]. `lines`: [step, call, line]. The rest is
     what changed, with the step that did it: `sets` [step, call, variable, value], `attrs` [step, call, object id,
-    attribute, value], `muts` [step, call, container id, length]. `excs`: [step, call, line, type], where it was raised."""
+    attribute, value], `muts` [step, call, container id, length]. `excs`: [step, call, line, type,
+    number of the entry where it was raised], one for each call that an exception passes."""
     n_lines: int = 0
     n_calls: int = 0
     files: list = field(default_factory=list)

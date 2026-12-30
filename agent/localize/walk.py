@@ -19,6 +19,8 @@ from agent.localize.record import SCRIPT, Trace
 
 MAX_VISITS = 20_000
 TRAIL = 8
+CALLER = 1               # cost of a step to the line that made the call
+OBJECT = 4               # cost of a step to where an object or a function came from, instead of the value itself
 SAME_CALLEE = 3          # of many calls of one function from one line, follow the last ones
 FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 COMPS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
@@ -132,6 +134,15 @@ def _pick(expr: ast.AST, pick: tuple) -> tuple[ast.AST, tuple]:
     return expr, pick
 
 
+def _load(target: ast.AST) -> ast.AST:
+    """The target of `+=` as something that is read."""
+    if isinstance(target, ast.Name):
+        return ast.Name(id=target.id, ctx=ast.Load())
+    if isinstance(target, ast.Attribute):
+        return ast.Attribute(value=target.value, attr=target.attr, ctx=ast.Load())
+    return target
+
+
 def bindings(stmt: ast.AST) -> dict[str, Binding]:
     """What a statement sets: `name`, and `.name` for attributes of any object."""
     out: dict[str, Binding] = {}
@@ -159,7 +170,7 @@ def bindings(stmt: ast.AST) -> dict[str, Binding]:
     elif isinstance(stmt, ast.AnnAssign) and stmt.value:
         assign(stmt.target, stmt.value, [])
     elif isinstance(stmt, ast.AugAssign):
-        assign(stmt.target, stmt.value, [stmt.target])
+        assign(stmt.target, stmt.value, [_load(stmt.target)])
     elif isinstance(stmt, LOOPS):
         for node, _ in _targets(stmt.target):
             if isinstance(node, ast.Name):
@@ -401,6 +412,7 @@ class Walker:
                 if occs[j].node is ctrl:
                     self.push(cost + 2, v, self.read_at, call, j, reads(ctrl), (), "?", None, False)
                     break
+        self.push(cost + CALLER, v, self.called_by, call)
         called: set[str] = set()
         whole = False
         segs = [(seg, self.calls[seg[0]][1]) for seg in self.started(call, o)]
@@ -408,18 +420,38 @@ class Walker:
         for expr in exprs:
             expr, rest = _pick(expr, pick)
             whole = whole or expr is o.node or len(exprs) > 1
+            callees = {n.func for n in _inside(expr) if isinstance(n, ast.Call)}
             for n in names_read(expr, traced):
-                self.push(cost + 1, v, self.resolve, call, i, n)
+                self.push(cost + (OBJECT if n in callees else 1), v, self.resolve, call, i, n)
             called |= {_leaf(n.func) for n in _inside(expr) if isinstance(n, ast.Call)}
         everything = whole or not any(b.pick or isinstance(getattr(o.node, "value", None), ast.Tuple)
                                       for b in self.binds(o.node).values())
         direct = rest if len(exprs) == 1 and isinstance(expr, ast.Call) else ()
         for seg, callee in segs:
             fits = callee in called or callee in CONSTRUCTORS and self.class_of(seg[0]) in called
-            if fits:
+            if callee in CONSTRUCTORS[:2] and seg[6] == "return":       # what it set is found through the attributes
+                self.push(cost + OBJECT, v, self.returned, seg, ())
+            elif fits:
                 self.push(cost + 1, v, self.returned, seg, direct)
             elif everything:            # not written as a call: an operator, a property, a decorator, a callback
                 self.push(cost + 2, v, self.returned, seg, ())
+
+    def called_by(self, cost: int, frm: Optional[Visit], call: int) -> None:
+        """The line that made this call, and the conditions around it: without them it had not run."""
+        seg = self.segs[call][0] if self.segs.get(call) else None
+        i = self.occ_at(seg[1], seg[2]) if seg and seg[1] >= 0 else -1
+        if i < 0:
+            return
+        caller, occs = seg[1], self.occs(seg[1])
+        v = self.visit(caller, occs[i].line, f"calls {self.calls[call][1]}", cost, frm, None, False)
+        if v is None:
+            return
+        for ctrl in self.source(caller).controls(occs[i].node):
+            for j in range(i, -1, -1):
+                if occs[j].node is ctrl:
+                    self.push(cost + 2, v, self.read_at, caller, j, reads(ctrl), (), "?", None, False)
+                    break
+        self.push(cost + CALLER, v, self.called_by, caller)
 
     def class_of(self, call: int) -> str:
         """Name of the class around a method."""
@@ -457,6 +489,12 @@ class Walker:
         i = self.occ_at(call, last)
         occs = self.occs(call)
         node = occs[i].node if 0 <= i < len(occs) else None
+        if seg[6] == "raise":
+            i = next((self.occ_at(call, e[0]) for e in reversed(self.t.excs) if e[1] == call and e[0] <= last), i)
+            node = occs[i].node if 0 <= i < len(occs) else node
+        elif node is not None and not isinstance(node, ast.Return):
+            i = self.return_before(call, i)
+            node = occs[i].node
         if isinstance(node, ast.Return) and node.value is not None:
             self.read_at(cost, frm, call, i, [node.value], pick, "return", value)
         elif node is not None and seg[6] == "return" and any(isinstance(n, (ast.Yield, ast.YieldFrom))
@@ -469,13 +507,31 @@ class Walker:
         else:                       # returns nothing: it was reached, but no value came from it
             self.visit(call, line or 0, "return", cost, frm)
 
+    def return_before(self, call: int, i: int) -> int:
+        """`return` inside `with` or `try`: the lines that ran after it are only the clean-up."""
+        occs, up = self.occs(call), self.source(call).up
+        for j in range(i, max(i - 50, -1), -1):
+            node = occs[j].node
+            if isinstance(node, ast.Return):
+                end = occs[i].node
+                while end in up and not isinstance(end, FUNCS):
+                    end, where = up[end]
+                    if isinstance(end, ast.Try) and where == "finalbody":
+                        return j
+                while node in up and not isinstance(node, FUNCS):
+                    node = up[node][0]
+                    if node is occs[i].node and isinstance(node, (ast.With, ast.AsyncWith)):
+                        return j
+                return i
+        return i
+
     def resolve(self, cost: int, frm: Optional[Visit], call: int, i: int, node: ast.AST) -> None:
         """Who set this name or attribute, before statement i?"""
         before = self.occs(call)[i].first
         if isinstance(node, ast.Attribute):
             if not self.attribute(cost, frm, call, i, node, before):
                 base = node.value       # never set while recording, or a method: where does the object come from?
-                self.push(cost + 1, frm, self.resolve, call, i, base)
+                self.push(cost + OBJECT, frm, self.resolve, call, i, base)
             return
         if isinstance(node, ast.Name):
             self.variable(cost, frm, call, i, node.id, before)
@@ -543,7 +599,7 @@ class Walker:
             o = self.occs(call)[j]
             b = self.binds(o.node)[name]
             if b.caught:
-                self.raised(cost, frm, before=o.first)
+                self.raised(cost, frm, call, o.first)
                 return
             new = [x for s, x in self.sets.get((call, name), []) if o.first <= s <= o.last]
             self.read_at(cost, frm, call, j, b.exprs, b.pick, name, new[-1] if new else None)
@@ -637,12 +693,12 @@ class Walker:
         if exprs:
             self.read_at(cost, frm, caller, i, exprs, (), name, self.token(call, param, seg[3] + 1))
 
-    def raised(self, cost: int, frm: Optional[Visit], before: int) -> None:
-        """The exception that was caught at `before`: go to the line that raised it."""
-        found = [e for e in self.t.excs if e[0] < before]
+    def raised(self, cost: int, frm: Optional[Visit], catcher: int, before: int) -> None:
+        """The exception that `catcher` caught at `before`: go to the line that raised it."""
+        found = [e for e in self.t.excs if e[1] == catcher and e[0] < before]
         if not found:
             return
-        step, call, _, _ = found[-1]
+        step, call = self.t.excs[found[-1][4]][:2]
         i = self.occ_at(call, step)
         if i >= 0:
             self.read_at(cost, frm, call, i, reads(self.occs(call)[i].node), (), "raise")
@@ -654,19 +710,25 @@ class Walker:
         places = self.bound(0).get("got", []) if occs else []
         if self.t.error:
             out.start = "exception"
-            self.raised(0, None, self.t.n_lines + 1)
+            self.raised(0, None, 0, self.t.n_lines + 1)
         elif places:
             i, node = places[-1], occs[places[-1]].node
-            up = self.source(0).up
+            up, setter = self.source(0).up, node
             while node in up and not isinstance(node, ast.ExceptHandler):
                 node = up[node][0]
             if isinstance(node, ast.ExceptHandler):
                 out.start = "exception"
                 caught = next((o.first for o in reversed(occs[:i]) if o.node is node), occs[i].first)
-                self.raised(0, None, caught)
+                self.raised(0, None, 0, caught)
             else:
                 out.start = "got"
                 self.set_by(0, None, 0, i, "got", (self.sets.get((0, "got")) or [(0, None)])[-1][1])
+                fixed = lambda n: isinstance(getattr(n, "value", None), ast.Constant)  # noqa: E731
+                if fixed(setter) and self.visits:
+                    # `got = 'no error'` says nothing itself: it depends on what ran before it without raising
+                    j = next((j for j in range(i - 1, -1, -1) if not fixed(occs[j].node)), -1)
+                    if j >= 0:
+                        self.push(1, self.visits[0], self.read_at, 0, j, reads(occs[j].node), (), "ran before")
         while self.queue and len(self.visits) < MAX_VISITS:
             cost, _, action, args, frm = heapq.heappop(self.queue)
             action(cost, frm, *args)

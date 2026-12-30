@@ -123,7 +123,7 @@ and the thinking mode in `run_config`.
 | D1b prompt budget (GATE) | done, at GATE; `HARNESS_FILL=merge` chosen | `git log --grep "^D1b:"` | 50 fresh issues (`data/dev_extra.json`), one run. All lines to edit visible: (a) v1 today 37, (b) v1 filled to 6,000 tokens 36, (c) v1 and `v2` merged, 12,000 tokens, 42. For information: v1 alone at 12,000 tokens 43. See `results/d1b/` |
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
 | D2b flipped reproduction, last version (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2b:"` | 15 new dev issues (`data/dev15b.json`), one run. `flip`: 3 STRONG (2 good), 5 WEAK (1 good), 7 NONE. `v1`: 13 accepted, 2 good. Needed 4 good STRONG, so `flip` stays off and D1 is next. See `results/d2b/` |
-| D3 trace walk | todo, right after D1 | | Starts from STRONG or WEAK `flip` scripts; only raises rankings and adds hints |
+| D3 trace walk, offline test (GATE) | code frozen, final check open | `git log --grep "^D3:"` | Starts from STRONG or WEAK `flip` scripts. Offline first: no patches, no change to the pipeline. See `docs/DESIGN.md` |
 | D4 patch in steps | todo | | |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
@@ -308,3 +308,10 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   reliable: a language server took a core and 3.8 GB, and sympy-15346 alone took 713 s for huge generated functions, which
   `v2` embeds although it never shows them. The median is 17 s.
 - `merge` inside the full pipeline ran only in unit tests, and no patch was made with a 12,000-token prompt yet.
+- D3 is an offline test first (human decision, 2026-12-30): no patches, live pipeline unchanged. The rule and all choices are in
+  `docs/DESIGN.md`, D3. 29 dev scripts: 37 to 84,329 line events, median 1,559, none over the limit of 300,000, so the `partial`
+  mode ran only in unit tests.
+- D3 before the final check: on the 15 dev issues retrieval alone already has the right function in the top 5 on 9 and only 2 of the
+  other 6 are within reach of the walk. (c) wins 1 and loses none, and so does the control (d). A gain of +3 is unlikely.
+- Up to Python 3.11 an exception can change its identity while it passes through calls, so the recorder follows the traceback
+  instead. The unit tests run on 3.11 and did not show this; the real containers did.

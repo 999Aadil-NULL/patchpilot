@@ -1,7 +1,8 @@
-"""D2 and D2b: pick 15 development issues to compare v1 and flip scripts → data/dev15.json, data/dev15b.json
+"""D2, D2b, D3: pick development issues that pass the gold check → data/dev15.json, data/dev15b.json, data/dev25.json
 
-uv run python -m scripts.pick_dev15 [--second]
+uv run python -m scripts.pick_dev15 [--second | --d3]
 
+--d3 draws 25 (same seed) from the 50 issues that the prompt budget test used; the 44 unused ones are never touched.
 Seeded draw (seed 2027) from data/dev100.json; --second takes the next 15 that were not used before. Each issue must pass
 the oracle gold check: resolved with the gold patch, not resolved with an empty one. A failing issue is replaced by the
 next draw. Resumable: finished checks are kept in data/<name>.partial.json (not committed). Offline script: the gold
@@ -40,25 +41,32 @@ def order(second: bool = False) -> list[str]:
     return [i for i in drawn if i not in first | USED]
 
 
+def order_d3() -> list[str]:
+    """The 50 issues of the prompt budget test in drawn order."""
+    ids = sorted(json.loads((DATA_DIR / "dev_extra.json").read_text(encoding="utf-8"))["test"])
+    return random.Random(SEED).sample(ids, len(ids))
+
+
 def pull(iid: str) -> None:
     ensure_image(docker.from_env(timeout=3600), image_name(iid))
     print(f"image ready: {iid}", flush=True)
 
 
 def main() -> int:
-    second = "--second" in sys.argv[1:]
-    out = DATA_DIR / ("dev15b.json" if second else "dev15.json")
+    second, d3 = "--second" in sys.argv[1:], "--d3" in sys.argv[1:]
+    out = DATA_DIR / ("dev25.json" if d3 else "dev15b.json" if second else "dev15.json")
+    n = 25 if d3 else N
     partial = out.with_suffix(".partial.json")
     if out.exists():
         print(f"{out.relative_to(ROOT)} exists; it is fixed")
         return 1
-    draws = order(second)
+    draws = order_d3() if d3 else order(second)
     checks: dict[str, dict] = json.loads(partial.read_text()) if partial.exists() else {}
     with ThreadPoolExecutor(2) as pool:                      # downloads overlap with the checks
-        pulls = {i: pool.submit(pull, i) for i in draws[:N]}
+        pulls = {i: pool.submit(pull, i) for i in draws[:n]}
         picked: list[str] = []
         for iid in draws:
-            if len(picked) == N:
+            if len(picked) == n:
                 break
             if iid not in checks:
                 pulls[iid].result() if iid in pulls else pull(iid)
@@ -69,11 +77,11 @@ def main() -> int:
                   flush=True)
             if c["passed"]:
                 picked.append(iid)
-    if len(picked) < N:
+    if len(picked) < n:
         print(f"only {len(picked)} issues passed")
         return 1
     rejected = [{"instance_id": i, **checks[i]} for i in draws[:draws.index(picked[-1]) + 1] if not checks[i]["passed"]]
-    out.write_text(json.dumps({"seed": SEED, "from": "data/dev100.json", "ids": picked,
+    out.write_text(json.dumps({"seed": SEED, "from": "data/dev_extra.json, test" if d3 else "data/dev100.json", "ids": picked,
                                "gold_checks": {i: checks[i] for i in picked}, "rejected_draws": rejected}, indent=1) + "\n",
                    encoding="utf-8")
     print(f"{len(picked)} ids -> {out.relative_to(ROOT)}, {len(rejected)} rejected")

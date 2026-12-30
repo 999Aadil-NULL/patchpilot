@@ -202,7 +202,7 @@ def base():
     return 0
 """
     _, w = run(lib, "from lib import count\ngot = count(200)")
-    assert {"count", "base"} == set(names(w)) and w.visits < 3 * 201      # linear in the trace
+    assert {"count", "base"} == set(names(w)) and w.visits < 4 * 201      # linear in the trace
 
 
 def test_a_condition_costs_two_and_a_value_one(run):
@@ -368,3 +368,159 @@ def test_source_finds_the_innermost_statement():
     assert kinds[7] == kinds[8] == "Return" and kinds[9] == "Assign"
     assert [type(c).__name__ for c in src.controls(src.at[7])] == ["If"]
     assert Walker  # exported
+
+
+def test_an_exception_that_passes_through_with_and_finally(run):
+    """The walk starts where it was raised, also when clean-up code ran on the way and another exception was caught there."""
+    lib = """
+class Guard:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            {}["x"]
+        except KeyError:
+            pass
+
+
+def limit(n):
+    return n * 2
+
+
+def deep(n):
+    top = limit(n)
+    return [][top]
+
+
+def middle(n):
+    with Guard():
+        try:
+            return deep(n)
+        finally:
+            n = 0
+
+
+def outer(n):
+    try:
+        return middle(n)
+    except IndexError as e:
+        raise e
+"""
+    trace, w = run(lib, flip.catching("from lib import outer\ngot = outer(3)"))
+    assert w.start == "exception" and names(w)[0] == "deep" and "limit" in names(w)
+    assert {"middle", "outer"} <= set(names(w)) and "__exit__" not in names(w)
+    ended = {trace.calls[s[0]][1]: s[6] for s in trace.segs}
+    assert ended["deep"] == ended["middle"] == ended["outer"] == "raise" and ended["limit"] == "return"
+
+
+def test_a_new_exception_starts_where_it_is_raised(run):
+    lib = "def low():\n    return {}[1]\n\n\ndef high():\n    try:\n        low()\n    except KeyError as e:\n        raise ValueError(e) from e\n"
+    _, w = run(lib, flip.catching("from lib import high\ngot = high()"))
+    assert names(w) == ["high", "low"]
+
+
+def test_the_old_value_of_plus_equals(run):
+    lib = """
+def first():
+    return 1
+
+
+def second():
+    return 2
+
+
+def total():
+    n = first()
+    n += second()
+    n += 5
+    return n
+"""
+    _, w = run(lib, "from lib import total\ngot = total()")
+    assert set(names(w)) == {"total", "first", "second"}
+
+
+def test_a_return_inside_finally_and_with(run):
+    lib = """
+import contextlib
+
+
+def value():
+    return 7
+
+
+def clean():
+    pass
+
+
+def one():
+    try:
+        return value()
+    finally:
+        clean()
+
+
+def two():
+    with contextlib.suppress(KeyError):
+        return one()
+"""
+    _, w = run(lib, "from lib import two\ngot = two()")
+    assert set(names(w)) == {"two", "one", "value"}
+
+
+def test_the_callers_of_the_failing_function(run):
+    """Nothing flows from `start` into the failure, but it decided to make the call."""
+    lib = """
+def low():
+    raise ValueError()
+
+
+def wanted():
+    return True
+
+
+def start():
+    if wanted():
+        low()
+"""
+    _, w = run(lib, "from lib import start\nstart()")
+    assert names(w) == ["low", "start", "wanted"]
+
+
+def test_got_set_to_a_fixed_text(run):
+    """No exception although one was expected: go on with the code that ran before it."""
+    lib = "def check(x):\n    return x > 0\n\n\ndef build(x):\n    ok = check(x)\n    return ok\n"
+    _, w = run(lib, flip.catching("from lib import build\nbuild(-1)\ngot = 'no error'"))
+    assert w.start == "got" and names(w)[:2] == ["build", "check"]
+
+
+def test_a_value_counts_more_than_the_object_it_came_through(run):
+    lib = """
+class Shop:
+    def __init__(self):
+        self.open = is_open()
+
+    def price(self):
+        n = base()
+        n = tax(n)
+        n = tip(n)
+        return n
+
+
+def is_open():
+    return True
+
+
+def base():
+    return 1
+
+
+def tax(n):
+    return n + 1
+
+
+def tip(n):
+    return n + 2
+"""
+    _, w = run(lib, "from lib import Shop\ngot = Shop().price()")
+    assert [n for n in names(w) if n != "__init__"] == ["price", "tip", "tax", "base"]

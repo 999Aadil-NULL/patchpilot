@@ -515,6 +515,31 @@ that hits the limit, and an object whose `__repr__` raises.
 and top 10, against
 the most-called functions (what `HARNESS_SBFL` uses today) and against retrieval alone.
 
+### D3 offline test (human decision, 2026-12-30)
+
+No patches and no change to the live pipeline. Code: `agent/localize/record.py`, `agent/localize/walk.py`, scoring in
+`scripts/eval_walk.py`. New runs use `HARNESS_FILL=merge` and `HARNESS_SCRIPT_VETO=0`.
+
+- **Development:** the saved STRONG and WEAK `flip` scripts of the D2b practice issues and the D2 test (29 scripts, 15 issues).
+- **Final check, once, on frozen code:** the 8 STRONG and WEAK scripts of the D2b test, plus new `flip` scripts for 25 of the 50
+  issues of the prompt budget test (`data/dev25.json`, seed 2027, gold check first), of which only STRONG and WEAK count.
+- **Four rankings** of functions: (a) retrieval alone, (b) the walk alone, (c) retrieval with the walk's functions raised,
+  (d) the same with the most-called functions, as a control. An issue whose gold patch changes no existing function is left
+  out. With several changed functions, the best rank counts.
+- **Rule, fixed before any result:** accept the walk if (c) has the right function in the top 5 on at least 3 more issues than
+  (a), loses it on at most 1, and does better than (d).
+
+**Choices that the spec left open, made on the development scripts**
+- `merge` has no single order of functions. (a) takes the function lists of v1 and v2 in turn: the best of three orders on 81
+  issues of `dev100` (without the 15 issues of the D2b test). A function inside another one counts as the outer one.
+- (c) and (d) use the same formula: 1 / (5 + rank in retrieval) + 0.5 / (5 + rank among the 10 raised functions). (d) orders the
+  most-called functions as `HARNESS_SBFL` does: those in candidate files first.
+- Walk costs: 1 for a value or for the line that made the call, 2 for a condition or for a call that is not written as one
+  (operator, property), 4 for where an object came from (receiver, constructor). Without the last one, class building and
+  constructors filled the first places.
+- An exception starts where it was raised, found through its traceback. If the script sets `got` to a fixed text such as
+  `'no error'`, the walk goes on with the statement that ran before it.
+
 ---
 
 ## D4. Patch in steps (`HARNESS_PATCH=steps`)

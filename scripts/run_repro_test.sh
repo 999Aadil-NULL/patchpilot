@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# D2: run PLAN, LOCALIZE and REPRODUCE with ornith9b (thinking off), once with v1 scripts and once with flip.
+# D2 and D3: run PLAN, LOCALIZE and REPRODUCE with ornith9b (thinking off), once with v1 scripts and once with flip.
 #
 #   scripts/run_repro_test.sh data/dev15b.json p4-d2b        # results/p4-d2b-v1/ and results/p4-d2b-flip/
 #   scripts/run_repro_test.sh data/dev15.json d2b-dev flip   # one mode only
+#   scripts/run_repro_test.sh data/dev25.json p4-d3 flip     # new scripts for the D3 final check
 #
 # Resumable: issues already in results/<tag>/batch_results.json are skipped. An issue that failed because of the model
 # server or Docker is not recorded and is tried again in the second pass. v1 runs first; flip then takes the same PLAN
@@ -23,7 +24,7 @@ flock -n 9 || { echo "already running" >&2; exit 1; }
 if pgrep -x llama-server > /dev/null; then log "STOP: another llama-server is running"; exit 1; fi
 
 export HARNESS_LINT=1 HARNESS_FOCUS=0 HARNESS_SAMPLES=1 HARNESS_SBFL=0 HARNESS_EDIT_FORMAT=text MAX_ATTEMPTS=3
-export HARNESS_SCRIPT_VETO=0
+export HARNESS_SCRIPT_VETO=0 HARNESS_RETRIEVAL=v1 HARNESS_FILL=${HARNESS_FILL:-merge}      # merge since D1b
 export LLM_THINKING=off LLM_THINKING_JSON="" LLM_THINKING_PATCH="" LLM_THINK_TOKENS=6144 LLM_TIMEOUT_S=900 LLM_CACHE=1
 export LLM_CONTEXT=49152 LLAMA_CTX=49152 LLM_SAMPLING='{"ornith9b": {"temperature": 0.6, "top_p": 0.95, "top_k": 20}}'
 for r in PLANNER CODER; do

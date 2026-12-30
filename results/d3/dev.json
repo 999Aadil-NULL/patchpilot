@@ -1,0 +1,1134 @@
+[
+ {
+  "run": "d2b-dev1-flip-django__django-11019",
+  "iid": "django__django-11019",
+  "grade": "WEAK",
+  "gold": [
+   "Media._css",
+   "Media._js",
+   "Media.merge"
+  ],
+  "ran": false,
+  "ranks": {
+   "a": 1,
+   "b": null,
+   "c": 3,
+   "d": 3
+  },
+  "start": "got",
+  "trail": "",
+  "path": [
+   "Media.__init__",
+   "Media.__add__",
+   "BaseForm.media",
+   "media_property",
+   "BaseForm.__init__",
+   "Field.__deepcopy__",
+   "CharField.__init__",
+   "Field.__init__",
+   "Widget.__deepcopy__",
+   "ProhibitNullCharactersValidator.__init__"
+  ],
+  "n_path": 16,
+  "n_called": 23,
+  "visits": 389,
+  "walk_stopped": false,
+  "lines": 632,
+  "calls": 84,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.43,
+  "record_s": 2.29,
+  "walk_s": 0.08
+ },
+ {
+  "run": "d2b-dev1-flip-django__django-12284",
+  "iid": "django__django-12284",
+  "grade": "STRONG",
+  "gold": [
+   "Field.contribute_to_class"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 12,
+   "b": 5,
+   "c": 5,
+   "d": 4
+  },
+  "start": "got",
+  "trail": "value: None (__init__) -> 'field_foo' (set_attributes_from_name) -> 'C' (_get_FIELD_display) -> fails in the script",
+  "path": [
+   "Model._get_FIELD_display",
+   "force_str",
+   "make_hashable",
+   "Field.set_attributes_from_name",
+   "Field.contribute_to_class",
+   "Field.get_attname_column",
+   "ModelBase.add_to_class",
+   "ModelBase.__new__",
+   "Field.get_attname",
+   "_has_contribute_to_class"
+  ],
+  "n_path": 15,
+  "n_called": 68,
+  "visits": 118,
+  "walk_stopped": false,
+  "lines": 1559,
+  "calls": 208,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.42,
+  "record_s": 2.54,
+  "walk_s": 0.23
+ },
+ {
+  "run": "d2b-dev1-flip-django__django-12286",
+  "iid": "django__django-12286",
+  "grade": "STRONG",
+  "gold": [
+   "check_language_settings_consistent"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 2,
+   "b": 3,
+   "c": 1,
+   "d": 3
+  },
+  "start": "got",
+  "trail": "value: '?: (translation.E004) You have provided a value for the LANGUAGE_CODE setting th' (__str__) -> fails in the script",
+  "path": [
+   "CheckRegistry.run_checks",
+   "CheckMessage.__str__",
+   "check_language_settings_consistent",
+   "CheckRegistry.get_checks",
+   "LazySettings.__getattr__"
+  ],
+  "n_path": 5,
+  "n_called": 195,
+  "visits": 40,
+  "walk_stopped": false,
+  "lines": 7641,
+  "calls": 1616,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.45,
+  "record_s": 2.79,
+  "walk_s": 0.33
+ },
+ {
+  "run": "d2b-dev1-flip-django__django-13265",
+  "iid": "django__django-13265",
+  "grade": "WEAK",
+  "gold": [
+   "MigrationAutodetector._detect_changes",
+   "MigrationAutodetector.generate_created_models"
+  ],
+  "ran": false,
+  "ranks": {
+   "a": 87,
+   "b": null,
+   "c": 93,
+   "d": 93
+  },
+  "start": "got",
+  "trail": "value: 'LookImage' (__init__) -> fails in the script",
+  "path": [
+   "CreateModel.deconstruct",
+   "CreateModel.__init__",
+   "ModelOperation.__init__",
+   "Operation.__new__",
+   "Index.__init__",
+   "DateField.__init__",
+   "ImageField.__init__",
+   "URLField.__init__",
+   "ForeignKey.__init__",
+   "AutoFieldMixin.__init__"
+  ],
+  "n_path": 10,
+  "n_called": 21,
+  "visits": 38,
+  "walk_stopped": false,
+  "lines": 520,
+  "calls": 42,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.4,
+  "record_s": 2.36,
+  "walk_s": 0.2
+ },
+ {
+  "run": "d2b-dev1-flip-django__django-15851",
+  "iid": "django__django-15851",
+  "grade": "WEAK",
+  "gold": [
+   "DatabaseClient.settings_to_cmd_args_env"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 3,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "user: 'postgres' (settings_to_cmd_args_env) -> fails in the script",
+  "path": [
+   "DatabaseClient.settings_to_cmd_args_env"
+  ],
+  "n_path": 1,
+  "n_called": 1,
+  "visits": 24,
+  "walk_stopped": false,
+  "lines": 53,
+  "calls": 2,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.8,
+  "record_s": 2.07,
+  "walk_s": 0.0
+ },
+ {
+  "run": "d2b-dev1-flip-sympy__sympy-21379",
+  "iid": "sympy__sympy-21379",
+  "grade": "WEAK",
+  "gold": [
+   "Mod.eval"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": null,
+   "b": 4,
+   "c": 17,
+   "d": null
+  },
+  "start": "exception",
+  "trail": "value: 'pi' (_print) -> fails in _parallel_poly_from_expr",
+  "path": [
+   "_parallel_poly_from_expr",
+   "parallel_poly_from_expr",
+   "gcd",
+   "Mod.eval",
+   "OptionType.__init__",
+   "Application.__new__",
+   "__cacheit",
+   "Function.__new__",
+   "_parallel_dict_from_expr",
+   "Expr.__mod__"
+  ],
+  "n_path": 143,
+  "n_called": 368,
+  "visits": 3989,
+  "walk_stopped": false,
+  "lines": 78635,
+  "calls": 13980,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.8,
+  "record_s": 5.93,
+  "walk_s": 1.94
+ },
+ {
+  "run": "d2b-dev2-flip-django__django-11019",
+  "iid": "django__django-11019",
+  "grade": "STRONG",
+  "gold": [
+   "Media._css",
+   "Media._js",
+   "Media.merge"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "value: False (__init__) -> fails in the script",
+  "path": [
+   "Media._js",
+   "Media.merge",
+   "media_property",
+   "BaseForm.__init__",
+   "DeclarativeFieldsMetaclass.__new__",
+   "BaseForm.media",
+   "Media.__add__",
+   "Media.__init__",
+   "Field.__deepcopy__",
+   "MediaDefiningClass.__new__"
+  ],
+  "n_path": 18,
+  "n_called": 25,
+  "visits": 406,
+  "walk_stopped": false,
+  "lines": 676,
+  "calls": 87,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.79,
+  "record_s": 2.0,
+  "walk_s": 0.06
+ },
+ {
+  "run": "d2b-dev2-flip-django__django-12284",
+  "iid": "django__django-12284",
+  "grade": "STRONG",
+  "gold": [
+   "Field.contribute_to_class"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 12,
+   "b": 5,
+   "c": 5,
+   "d": 4
+  },
+  "start": "got",
+  "trail": "value: None (__init__) -> 'field_foo' (set_attributes_from_name) -> 'C' (_get_FIELD_display) -> fails in the script",
+  "path": [
+   "Model._get_FIELD_display",
+   "force_str",
+   "make_hashable",
+   "Field.set_attributes_from_name",
+   "Field.contribute_to_class",
+   "Field.get_attname_column",
+   "ModelBase.add_to_class",
+   "ModelBase.__new__",
+   "Field.get_attname",
+   "_has_contribute_to_class"
+  ],
+  "n_path": 15,
+  "n_called": 68,
+  "visits": 118,
+  "walk_stopped": false,
+  "lines": 1559,
+  "calls": 208,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.79,
+  "record_s": 2.06,
+  "walk_s": 0.16
+ },
+ {
+  "run": "d2b-dev2-flip-django__django-12470",
+  "iid": "django__django-12470",
+  "grade": "WEAK",
+  "gold": [
+   "SQLCompiler.find_ordering_name"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 11,
+   "b": 32,
+   "c": 14,
+   "d": 17
+  },
+  "start": "got",
+  "trail": "is_ref: 'demo_parent' (find_ordering_name) -> False (get_order_by) -> 'SELECT \"demo_parent\".\"id\", \"demo_child\".\"parent_ptr_id\" FROM \"demo_child\" INNER ' (__str__) -> fails in the script",
+  "path": [
+   "Query.__str__",
+   "QuerySet.query",
+   "QuerySet.__init__",
+   "Query.sql_with_params",
+   "BaseManager.get_queryset",
+   "SQLCompiler.as_sql",
+   "Query.get_compiler",
+   "BaseManager.all",
+   "Options.managers",
+   "BaseDatabaseOperations.compiler"
+  ],
+  "n_path": 103,
+  "n_called": 168,
+  "visits": 1218,
+  "walk_stopped": false,
+  "lines": 3040,
+  "calls": 473,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.77,
+  "record_s": 2.32,
+  "walk_s": 0.5
+ },
+ {
+  "run": "d2b-dev2-flip-django__django-14672",
+  "iid": "django__django-14672",
+  "grade": "WEAK",
+  "gold": [
+   "ManyToManyRel.identity"
+  ],
+  "ran": false,
+  "ranks": {
+   "a": 2,
+   "b": null,
+   "c": 2,
+   "d": 2
+  },
+  "start": "exception",
+  "trail": "module: '__main__' (__new__) -> fails in ProxyParent",
+  "path": [
+   "ModelBase.__new__",
+   "_has_contribute_to_class"
+  ],
+  "n_path": 2,
+  "n_called": 63,
+  "visits": 25,
+  "walk_stopped": false,
+  "lines": 1062,
+  "calls": 142,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.77,
+  "record_s": 2.12,
+  "walk_s": 0.16
+ },
+ {
+  "run": "d2b-dev2-flip-django__django-14730",
+  "iid": "django__django-14730",
+  "grade": "WEAK",
+  "gold": [
+   "ManyToManyField._check_ignored_options"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 13,
+   "b": 26,
+   "c": 17,
+   "d": 20
+  },
+  "start": "got",
+  "trail": "",
+  "path": [
+   "Model.check",
+   "Model._check_default_pk",
+   "Model._check_constraints",
+   "Model._check_ordering",
+   "Model._check_indexes",
+   "Model._check_unique_together",
+   "Model._check_index_together",
+   "Model._check_column_name_clashes",
+   "Model._check_local_fields",
+   "Options.swapped"
+  ],
+  "n_path": 74,
+  "n_called": 162,
+  "visits": 444,
+  "walk_stopped": false,
+  "lines": 7834,
+  "calls": 1136,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.74,
+  "record_s": 2.63,
+  "walk_s": 0.3
+ },
+ {
+  "run": "d2b-dev2-flip-django__django-15213",
+  "iid": "django__django-15213",
+  "grade": "WEAK",
+  "gold": [
+   "BooleanField.formfield"
+  ],
+  "ran": false,
+  "ranks": {
+   "a": 234,
+   "b": null,
+   "c": 240,
+   "d": 236
+  },
+  "start": "got",
+  "trail": "value: None (_new_instance) -> 'AND' (__init__) -> fails in the script",
+  "path": [
+   "QuerySet.values",
+   "QuerySet.annotate",
+   "Query.__str__",
+   "QuerySet.query",
+   "Q.__invert__",
+   "QuerySet._annotate",
+   "QuerySet.__init__",
+   "ExpressionWrapper.__init__",
+   "deconstructible",
+   "Field.__init__"
+  ],
+  "n_path": 80,
+  "n_called": 193,
+  "visits": 714,
+  "walk_stopped": false,
+  "lines": 2699,
+  "calls": 457,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.06,
+  "record_s": 2.21,
+  "walk_s": 0.45
+ },
+ {
+  "run": "d2b-dev2-flip-django__django-15851",
+  "iid": "django__django-15851",
+  "grade": "WEAK",
+  "gold": [
+   "DatabaseClient.settings_to_cmd_args_env"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 3,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "dbname: 'somedbname' (settings_to_cmd_args_env) -> fails in the script",
+  "path": [
+   "DatabaseClient.settings_to_cmd_args_env"
+  ],
+  "n_path": 1,
+  "n_called": 1,
+  "visits": 13,
+  "walk_stopped": false,
+  "lines": 37,
+  "calls": 2,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 1.01,
+  "record_s": 1.96,
+  "walk_s": 0.0
+ },
+ {
+  "run": "d2b-dev2-flip-django__django-17051",
+  "iid": "django__django-17051",
+  "grade": "WEAK",
+  "gold": [
+   "QuerySet._batched_insert"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 5,
+   "b": 14,
+   "c": 5,
+   "d": 5
+  },
+  "start": "exception",
+  "trail": "value: None (_execute_with_wrappers) -> False (execute) -> fails in execute",
+  "path": [
+   "SQLiteCursorWrapper.execute",
+   "CursorWrapper._execute",
+   "CursorWrapper._execute_with_wrappers",
+   "SQLiteCursorWrapper.convert_query",
+   "CursorWrapper.execute",
+   "new_method_proxy",
+   "LazyObject.__getattribute__",
+   "SQLInsertCompiler.execute_sql",
+   "CursorWrapper.__init__",
+   "QuerySet._insert"
+  ],
+  "n_path": 109,
+  "n_called": 176,
+  "visits": 974,
+  "walk_stopped": false,
+  "lines": 2468,
+  "calls": 468,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.74,
+  "record_s": 2.18,
+  "walk_s": 0.39
+ },
+ {
+  "run": "d2b-dev2-flip-sympy__sympy-18057",
+  "iid": "sympy__sympy-18057",
+  "grade": "WEAK",
+  "gold": [
+   "Expr.__eq__"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 3,
+   "b": 4,
+   "c": 2,
+   "d": 1
+  },
+  "start": "exception",
+  "trail": "name: 'y' (auto_symbol) -> \"Symbol ('x' ).y \" (stringify_expr) -> fails in eval_expr",
+  "path": [
+   "eval_expr",
+   "parse_expr",
+   "sympify",
+   "Expr.__eq__",
+   "stringify_expr",
+   "convert_xor",
+   "factorial_notation",
+   "auto_number",
+   "repeated_decimals",
+   "auto_symbol"
+  ],
+  "n_path": 13,
+  "n_called": 18,
+  "visits": 125,
+  "walk_stopped": false,
+  "lines": 593,
+  "calls": 62,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.75,
+  "record_s": 3.54,
+  "walk_s": 0.23
+ },
+ {
+  "run": "d2b-dev2-flip-sympy__sympy-19254",
+  "iid": "sympy__sympy-19254",
+  "grade": "STRONG",
+  "gold": [
+   "dup_zz_mignotte_bound"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 4,
+   "c": 1,
+   "d": 1
+  },
+  "start": "exception",
+  "trail": "value: 6499158144467496985 (__hash__) -> fails in abs",
+  "path": [
+   "Domain.abs",
+   "dup_abs",
+   "dup_max_norm",
+   "dup_zz_mignotte_bound",
+   "PolyRing.from_list",
+   "PolyRing.from_dict",
+   "dmp_to_dict",
+   "dup_to_dict",
+   "PolyRing.domain_new",
+   "PolyRing.__new__"
+  ],
+  "n_path": 39,
+  "n_called": 48,
+  "visits": 440,
+  "walk_stopped": false,
+  "lines": 1297,
+  "calls": 402,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.78,
+  "record_s": 3.49,
+  "walk_s": 0.29
+ },
+ {
+  "run": "d2b-dev2-flip-sympy__sympy-21379",
+  "iid": "sympy__sympy-21379",
+  "grade": "STRONG",
+  "gold": [
+   "Mod.eval"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": null,
+   "b": 4,
+   "c": 17,
+   "d": null
+  },
+  "start": "exception",
+  "trail": "value: 'pi' (_print) -> fails in _parallel_poly_from_expr",
+  "path": [
+   "_parallel_poly_from_expr",
+   "parallel_poly_from_expr",
+   "gcd",
+   "Mod.eval",
+   "OptionType.__init__",
+   "Application.__new__",
+   "__cacheit",
+   "Function.__new__",
+   "_parallel_dict_from_expr",
+   "Expr.__mod__"
+  ],
+  "n_path": 143,
+  "n_called": 351,
+  "visits": 3989,
+  "walk_stopped": false,
+  "lines": 78022,
+  "calls": 13823,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.72,
+  "record_s": 5.51,
+  "walk_s": 1.97
+ },
+ {
+  "run": "d2b-dev3-flip-django__django-12284",
+  "iid": "django__django-12284",
+  "grade": "STRONG",
+  "gold": [
+   "Field.contribute_to_class"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 12,
+   "b": 6,
+   "c": 5,
+   "d": 4
+  },
+  "start": "got",
+  "trail": "value: None (__init__) -> 'field_foo' (set_attributes_from_name) -> 'C' (_get_FIELD_display) -> fails in the script",
+  "path": [
+   "Model._get_FIELD_display",
+   "force_str",
+   "make_hashable",
+   "Model.__init__",
+   "Field.set_attributes_from_name",
+   "Field.contribute_to_class",
+   "Field.get_attname_column",
+   "ModelBase.__new__",
+   "ModelBase.add_to_class",
+   "Field.get_attname"
+  ],
+  "n_path": 15,
+  "n_called": 68,
+  "visits": 117,
+  "walk_stopped": false,
+  "lines": 1558,
+  "calls": 208,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.72,
+  "record_s": 2.03,
+  "walk_s": 0.15
+ },
+ {
+  "run": "d2b-dev3-flip-django__django-12286",
+  "iid": "django__django-12286",
+  "grade": "STRONG",
+  "gold": [
+   "check_language_settings_consistent"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 2,
+   "b": 3,
+   "c": 1,
+   "d": 3
+  },
+  "start": "got",
+  "trail": "value: '?: (translation.E004) You have provided a value for the LANGUAGE_CODE setting th' (__str__) -> fails in the script",
+  "path": [
+   "CheckRegistry.run_checks",
+   "CheckMessage.__str__",
+   "check_language_settings_consistent",
+   "CheckRegistry.get_checks",
+   "LazySettings.__getattr__"
+  ],
+  "n_path": 5,
+  "n_called": 23,
+  "visits": 42,
+  "walk_stopped": false,
+  "lines": 271,
+  "calls": 73,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.72,
+  "record_s": 2.11,
+  "walk_s": 0.02
+ },
+ {
+  "run": "d2b-dev3-flip-django__django-13028",
+  "iid": "django__django-13028",
+  "grade": "WEAK",
+  "gold": [
+   "Query.check_filterable"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 1,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "exception",
+  "trail": "",
+  "path": [
+   "Query.check_filterable",
+   "Query.build_filter",
+   "Query._add_q",
+   "Query.add_q",
+   "QuerySet._filter_or_exclude_inplace",
+   "Node.__init__",
+   "Query.resolve_lookup_value",
+   "QuerySet._filter_or_exclude",
+   "Q.__init__",
+   "QuerySet.filter"
+  ],
+  "n_path": 30,
+  "n_called": 203,
+  "visits": 304,
+  "walk_stopped": false,
+  "lines": 4298,
+  "calls": 733,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.76,
+  "record_s": 2.24,
+  "walk_s": 0.45
+ },
+ {
+  "run": "d2b-dev3-flip-django__django-14672",
+  "iid": "django__django-14672",
+  "grade": "STRONG",
+  "gold": [
+   "ManyToManyRel.identity"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 2,
+   "b": 4,
+   "c": 2,
+   "d": 2
+  },
+  "start": "exception",
+  "trail": "module: '__main__' (__new__) -> True (__init__) -> fails in __hash__",
+  "path": [
+   "ForeignObjectRel.__hash__",
+   "Model._check_field_name_clashes",
+   "Field.__hash__",
+   "ManyToManyRel.identity",
+   "Model.check",
+   "Field.__init__",
+   "ManyToManyRel.__init__",
+   "check_all_models",
+   "ForeignObjectRel.identity",
+   "Options.get_parent_list"
+  ],
+  "n_path": 92,
+  "n_called": 237,
+  "visits": 696,
+  "walk_stopped": false,
+  "lines": 13190,
+  "calls": 2015,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.73,
+  "record_s": 2.65,
+  "walk_s": 0.38
+ },
+ {
+  "run": "d2b-dev3-flip-django__django-15213",
+  "iid": "django__django-15213",
+  "grade": "STRONG",
+  "gold": [
+   "BooleanField.formfield"
+  ],
+  "ran": false,
+  "ranks": {
+   "a": 234,
+   "b": null,
+   "c": 241,
+   "d": 236
+  },
+  "start": "got",
+  "trail": "value: None (__init__) -> 'AND' (__init__) -> fails in the script",
+  "path": [
+   "QuerySet.values",
+   "QuerySet.annotate",
+   "QuerySet.query",
+   "Q.__invert__",
+   "QuerySet._annotate",
+   "QuerySet.__init__",
+   "ExpressionWrapper.__init__",
+   "deconstructible",
+   "Field.__init__",
+   "Q.__init__"
+  ],
+  "n_path": 70,
+  "n_called": 191,
+  "visits": 1082,
+  "walk_stopped": false,
+  "lines": 3584,
+  "calls": 645,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.76,
+  "record_s": 2.06,
+  "walk_s": 0.41
+ },
+ {
+  "run": "d2b-dev3-flip-django__django-15851",
+  "iid": "django__django-15851",
+  "grade": "WEAK",
+  "gold": [
+   "DatabaseClient.settings_to_cmd_args_env"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 3,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "user: 'someuser' (settings_to_cmd_args_env) -> fails in the script",
+  "path": [
+   "DatabaseClient.settings_to_cmd_args_env"
+  ],
+  "n_path": 1,
+  "n_called": 1,
+  "visits": 24,
+  "walk_stopped": false,
+  "lines": 42,
+  "calls": 2,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.73,
+  "record_s": 2.01,
+  "walk_s": 0.0
+ },
+ {
+  "run": "d2b-dev3-flip-django__django-17051",
+  "iid": "django__django-17051",
+  "grade": "STRONG",
+  "gold": [
+   "QuerySet._batched_insert"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 5,
+   "b": null,
+   "c": 5,
+   "d": 5
+  },
+  "start": "got",
+  "trail": "value: 'MyModel' (contribute_to_class) -> 'my model' (camel_case_to_spaces) -> 'demo' (contribute_to_class) -> ... -> None (__init__) -> 'id' (set_attributes_from_name) -> None (_get_pk_val) -> fails in the script",
+  "path": [
+   "Model._get_pk_val",
+   "BaseManager._get_queryset_methods",
+   "ManagerDescriptor.__get__",
+   "Field.set_attributes_from_name",
+   "BaseManager.get_queryset",
+   "BaseManager.contribute_to_class",
+   "Field.contribute_to_class",
+   "Field.get_attname_column",
+   "QuerySet.bulk_create",
+   "cached_property.__get__"
+  ],
+  "n_path": 38,
+  "n_called": 164,
+  "visits": 312,
+  "walk_stopped": false,
+  "lines": 2464,
+  "calls": 471,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.72,
+  "record_s": 2.16,
+  "walk_s": 0.42
+ },
+ {
+  "run": "d2b-dev3-flip-sympy__sympy-18057",
+  "iid": "sympy__sympy-18057",
+  "grade": "WEAK",
+  "gold": [
+   "Expr.__eq__"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 3,
+   "b": 4,
+   "c": 2,
+   "d": 1
+  },
+  "start": "exception",
+  "trail": "name: 'y' (auto_symbol) -> \"Symbol ('x' ).y \" (stringify_expr) -> fails in eval_expr",
+  "path": [
+   "eval_expr",
+   "parse_expr",
+   "sympify",
+   "Expr.__eq__",
+   "stringify_expr",
+   "convert_xor",
+   "factorial_notation",
+   "auto_number",
+   "repeated_decimals",
+   "auto_symbol"
+  ],
+  "n_path": 13,
+  "n_called": 18,
+  "visits": 125,
+  "walk_stopped": false,
+  "lines": 593,
+  "calls": 62,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.71,
+  "record_s": 3.33,
+  "walk_s": 0.17
+ },
+ {
+  "run": "d2b-dev3-flip-sympy__sympy-21379",
+  "iid": "sympy__sympy-21379",
+  "grade": "WEAK",
+  "gold": [
+   "Mod.eval"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": null,
+   "b": 4,
+   "c": 17,
+   "d": null
+  },
+  "start": "exception",
+  "trail": "value: 'pi' (_print) -> fails in _parallel_poly_from_expr",
+  "path": [
+   "_parallel_poly_from_expr",
+   "parallel_poly_from_expr",
+   "gcd",
+   "Mod.eval",
+   "OptionType.__init__",
+   "Application.__new__",
+   "__cacheit",
+   "Function.__new__",
+   "_parallel_dict_from_expr",
+   "Expr.__mod__"
+  ],
+  "n_path": 148,
+  "n_called": 361,
+  "visits": 4325,
+  "walk_stopped": false,
+  "lines": 84329,
+  "calls": 15230,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.75,
+  "record_s": 5.43,
+  "walk_s": 2.05
+ },
+ {
+  "run": "p4-d2-flip-django__django-14730",
+  "iid": "django__django-14730",
+  "grade": "WEAK",
+  "gold": [
+   "ManyToManyField._check_ignored_options"
+  ],
+  "ran": false,
+  "ranks": {
+   "a": 13,
+   "b": null,
+   "c": 15,
+   "d": 20
+  },
+  "start": "got",
+  "trail": "module: '__main__' (__new__) -> fails in the script",
+  "path": [
+   "ModelBase.__new__",
+   "_has_contribute_to_class"
+  ],
+  "n_path": 2,
+  "n_called": 92,
+  "visits": 24,
+  "walk_stopped": false,
+  "lines": 2789,
+  "calls": 381,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.78,
+  "record_s": 1.99,
+  "walk_s": 0.19
+ },
+ {
+  "run": "p4-d2-flip-django__django-15388",
+  "iid": "django__django-15388",
+  "grade": "WEAK",
+  "gold": [
+   "template_changed"
+  ],
+  "ran": false,
+  "ranks": {
+   "a": 3,
+   "b": null,
+   "c": 4,
+   "d": 4
+  },
+  "start": "got",
+  "trail": "value: 'templates' (get_dirs) -> fails in the script",
+  "path": [
+   "get_template_directories",
+   "is_django_path",
+   "Loader.get_dirs",
+   "get_app_template_dirs",
+   "EngineHandler.all",
+   "Engine.__init__",
+   "Apps.get_app_configs",
+   "DjangoTemplates.__init__",
+   "EngineHandler.__getitem__",
+   "EngineHandler.__iter__"
+  ],
+  "n_path": 20,
+  "n_called": 30,
+  "visits": 131,
+  "walk_stopped": false,
+  "lines": 326,
+  "calls": 57,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.72,
+  "record_s": 2.02,
+  "walk_s": 0.03
+ },
+ {
+  "run": "p4-d2-flip-django__django-15851",
+  "iid": "django__django-15851",
+  "grade": "WEAK",
+  "gold": [
+   "DatabaseClient.settings_to_cmd_args_env"
+  ],
+  "ran": true,
+  "ranks": {
+   "a": 3,
+   "b": 1,
+   "c": 1,
+   "d": 1
+  },
+  "start": "got",
+  "trail": "user: 'postgres' (settings_to_cmd_args_env) -> fails in the script",
+  "path": [
+   "DatabaseClient.settings_to_cmd_args_env"
+  ],
+  "n_path": 1,
+  "n_called": 1,
+  "visits": 22,
+  "walk_stopped": false,
+  "lines": 45,
+  "calls": 2,
+  "partial": false,
+  "stopped": false,
+  "error": "",
+  "container_s": 0.73,
+  "record_s": 2.0,
+  "walk_s": 0.0
+ }
+]
