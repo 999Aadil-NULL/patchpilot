@@ -706,6 +706,8 @@ pipeline's 5/15. 8 or more: the agent becomes the new direction. 6 or 7: repeat 
 fewer: the agent is not better on this hardware. Report also steps, time, limits hit, whether the bug was reproduced before
 the first edit, and the three most common ways it failed.
 
+**Result (2026-12-31): 3 of 15 against 5 of 15.** By the rule the agent is not better on this hardware. See `results/a1/notes.md`.
+
 ---
 
 ## Parked

@@ -126,7 +126,7 @@ and the thinking mode in `run_config`.
 | D3 trace walk, offline test (GATE) | done, at GATE; walk not accepted | `git log --grep "^D3:"` | 25 STRONG or WEAK `flip` scripts (8 from D2b, 17 new), one run, no patches. Right function in the top 5: retrieval 16, walk alone 11, retrieval with the walk 17, control with the most-called functions 17. Needed 19 and better than the control. Nothing in the pipeline changed. See `results/d3/notes.md` |
 | P0 against P1, prompt size on patches (GATE) | done, at GATE; back to `HARNESS_FILL=0` | `git log --grep "^P0P1:"` | 40 dev issues (`data/dev40.json`), full pipeline, ornith9b, one run each. Officially resolved: P0 (`0`) 9/40, P1 (`merge`) 6/40; only P0 5, only P1 2. Wrong patches our tests accepted: 11 and 18. The rule needed P1 to resolve at least as many. See `results/p0p1/notes.md` |
 | D4 patch in steps (GATE) | done, at GATE; `steps` stays off, no final check | `git log --grep "^D4:"` | Step 1: a change of `got` is not used as a signal. Step 2: practice runs on the 15 `for_d4` issues, no evidence. Officially resolved: current pipeline 5/15, `steps` 3/15, with `flip` 3/15, with `flip` and trail 3/15. Wrong patches our tests accepted: 2, 9, 8, 10. See `results/d4/notes.md` |
-| A1 shell agent instead of the pipeline (GATE) | in progress | `git log --grep "^A1:"` | mini-SWE-agent v3.1.0 with ornith9b, outside the pipeline (`scripts/a1/`). Thinking off, chosen on 2 issues. Next: all 15 `for_d4` issues against the pipeline's 5/15. See `results/a1/` |
+| A1 shell agent instead of the pipeline (GATE) | done, at GATE; agent not better | `git log --grep "^A1:"` | mini-SWE-agent v3.1.0 with ornith9b, thinking off, outside the pipeline (`scripts/a1/`). The 15 `for_d4` issues, one run, officially resolved: agent 3/15, pipeline 5/15. The rule needed 6 to go on. 10 of 15 reached the limit of 60 steps, none the 40 minutes. See `results/a1/notes.md` |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
 
@@ -352,3 +352,10 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - A1 (human decision, 2026-12-31): mini-SWE-agent lies in `~/tools/mini-swe-agent` with its own virtual environment. Rule: 8 or more of the 15
   `for_d4` issues, the agent becomes the new direction; 6 or 7, repeat on the 40 P0/P1 issues; 5 or fewer, it is not better here. The
   ban on tool calls in section 1 is about the pipeline; this agent uses its own native tool calls.
+- A1 result: 3/15 against 5/15, so by the rule the agent is not better on this hardware. Only the agent resolved django-13964; only the pipeline
+  django-12983, django-15347 and pytest-5227. It reproduced the bug before its first edit on 12 of 15 issues, but 7 patches were
+  still wrong fixes, 3 issues got no change and 2 were left unfinished.
+- A1: the limit of 60 steps ended 10 of 15 runs, after 7 minutes on average. Whether more steps would help was not tested; raising the limit now
+  would be post hoc. It is one run per issue, so 3 against 5 shows no gain, not that the agent is worse.
+- A1: the agent looked at the git history on 13 of 15 issues. Any later agent run needs the single commit (`scripts/a1/hide_history.sh`)
+  and no network.
