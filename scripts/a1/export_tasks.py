@@ -11,20 +11,21 @@ from agent.dataset import get_issue
 from agent.sandbox import image_name
 
 
-SIZES = {"for_d4": 15, "all40": 40, "a3": 20}
+SIZES = {"for_d4": 15, "all40": 40, "a3": 20, "a3b": 20}
 
 
 def issue_ids(name: str) -> list[str]:
     dev40 = json.loads(Path("data/dev40.json").read_text())
-    ids = {"for_d4": dev40["for_d4"], "all40": dev40["ids"],
-           "a3": random.Random(2027).sample(sorted(dev40["ids"]), 20)}[name]
+    a3 = random.Random(2027).sample(sorted(dev40["ids"]), 20)
+    ids = {"for_d4": dev40["for_d4"], "all40": dev40["ids"], "a3": a3,
+           "a3b": [i for i in dev40["ids"] if i not in a3]}[name]
     assert len(set(ids)) == SIZES[name]
     return ids
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", choices=list(SIZES), default="for_d4", help="issues of data/dev40.json; a3 = 20 of all 40")
+    ap.add_argument("--set", choices=list(SIZES), default="for_d4", help="issues of data/dev40.json; a3 = 20 of all 40, a3b = the other 20")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     ids = issue_ids(args.set)

@@ -63,6 +63,8 @@ def main() -> None:
             row["resolved"], row["grade_note"] = False, "no patch"
         else:
             g = oracle.grade(iid, row["patch"])
+            if g.log_tail.startswith("ORACLE ERROR"):   # Docker or the grader failed: this says nothing about the patch
+                raise SystemExit(f"{iid}: not graded, start this again: {g.log_tail[:300]}")
             row["resolved"] = bool(g.resolved)
             row["grade_note"] = "" if g.resolved or not g.log_tail.startswith(("PATCH", "EVAL", "NO PARS")) else g.log_tail.split("\n")[0]
         row["patch_key"] = key

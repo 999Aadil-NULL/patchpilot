@@ -755,6 +755,27 @@ Question: were 60 steps too few in A1? The last test of the agent.
 issues, and their fixes, may be in the training data of either model. For A2 this matters most: a higher score of a newer, larger model can partly
 be memory.
 
+## A3b. The second half: the shell agent on the other 20 issues (human decision, 2026-12-31)
+
+Question: does the result of A3 hold on issues that the agent has not seen? Written before the run; the run is started by the human.
+
+- **Agent.** Exactly as in A3: mini-SWE-agent v3.1.0, ornith9b, thinking off, 250 steps, 40 minutes per issue. `run_a3b.sh` stops if the
+  agent's files differ from the commit A3 ran on (ef16840).
+- **Issues.** The 20 of the 40 P0/P1 issues that were not drawn for A3 (`issue_ids("a3b")`):
+  django-11815, django-12113, django-12284, django-13315, django-14672, django-14730, django-14855, django-15202, django-15252,
+  django-15320, django-15388, django-15851, django-16041, django-16046, django-16910, sympy-11897, sympy-13471, sympy-15678,
+  sympy-20212, sympy-23191.
+  None is in `eval20`, in the 44 unused issues or among the 15 `for_d4` issues, and no agent run has used one.
+- **Compared with** P0 (`results/p4-p0-fill0`), already graded: 6 of these 20, 9 of all 40.
+- **Rule, fixed by the human before the run.** The result of A3 is confirmed if the agent resolves at least 6 of these 20. With the 8 of A3
+  that is at least 14 of 40, against 9 for P0. With 5 or fewer it is not confirmed.
+- **Known before the run.** P0 resolved 6 of these 20, so exactly 6 confirms A3 by the rule but is only equal to P0 on this half. The report
+  says so if it happens.
+- **Grading and report.** `run_a3b.sh` runs the agent, grades every patch officially and writes `results/a1/a3b-notes.md` with the verdict, the
+  result per issue, time, failure types and the issues that only one side resolved. It commits nothing. A failure of Docker during grading is not saved
+  as a grade. Reading the transcripts comes afterwards, by hand.
+- **No other change.** No stop for repeated commands, no other limits: that would be another agent.
+
 ---
 
 ## Parked

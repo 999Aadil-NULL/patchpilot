@@ -129,6 +129,7 @@ and the thinking mode in `run_config`.
 | A1 shell agent instead of the pipeline (GATE) | done, at GATE; agent not better | `git log --grep "^A1:"` | mini-SWE-agent v3.1.0 with ornith9b, thinking off, outside the pipeline (`scripts/a1/`). The 15 `for_d4` issues, one run, officially resolved: agent 3/15, pipeline 5/15. The rule needed 6 to go on. 10 of 15 reached the limit of 60 steps, none the 40 minutes. See `results/a1/notes.md` |
 | A2 the pipeline with `gemini-helium` (GATE) | blocked: Google rejects the stored API key | `git log --grep "^A2:"` | Is the model the limit? The 15 `for_d4` issues, setting A. 9 or more: the model is the main limit; 6 to 8 unclear; 5 or fewer: the pipeline is also a limit |
 | A3 the shell agent with 250 steps (GATE) | done, at GATE; agent is the new direction | `git log --grep "^A3:"` | 20 of the 40 P0/P1 issues, one run, officially resolved: agent 8/20, P0 3/20; only the agent 5, only P0 none. The rule needed 6. 19 minutes per issue; 8 runs reached a limit and gave 1 resolved issue. See `results/a1/a3-notes.md` |
+| A3b the shell agent on the other 20 issues (GATE) | ready, not started | `git log --grep "^A3b:"` | Same agent and settings as A3. Confirmed with at least 6 of 20 (14 of 40 against 9 for P0). P0 has 6 of these 20. The human starts `scripts/a1/run_a3b.sh` |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
 
@@ -369,3 +370,8 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - A3 caveats: one run per issue; P0 resolved 6 of the 20 issues that were not drawn, so the draw was hard for P0; on django-11999 the agent quoted
   the official fix from memory. The 20 issues have now been read closely.
 - A3: long runs go in circles (75 and 81 exact repeats on sympy-18835 and django-14667). A stop for repeated commands is not built or tested.
+- A3b (human decision, 2026-12-31): the other 20 P0/P1 issues, same agent, rule in `docs/DESIGN.md`. The human continues on 2027-01-04; no run
+  is started before that. `scripts/a1/run_a3b.sh` runs, grades and reports by itself; its whole path ran only with stand-ins, the report also
+  on the data of A3.
+- `scripts/a1/report.py` saved a failure of Docker during grading as "not resolved". It now stops instead. No grade of A1 or A3 is affected: every
+  graded patch has its test log.
