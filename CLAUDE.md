@@ -338,3 +338,7 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   official fix changes them.
 - PLAN of django-15320 fails on invalid JSON every time, because the bad reply is cached: `Expecting ',' delimiter: line 3 column 170`.
   Not fixed.
+- Human decision, 2026-12-31: the P0/P1 result is accepted. New runs use `HARNESS_FILL=0` and `HARNESS_SCRIPT_VETO=0`.
+- D4, step 1 (`results/d4/signal.md`): "did `got` change" is not used as a signal. Rule, fixed before the run: gold patches change `got`
+  in at least 9 of 10 scripts, and at least a third of the wrong patches leave it unchanged. Result on 33 saved STRONG and WEAK scripts
+  of the 40 P0/P1 issues: 24 of 33 and 17 of 42. STRONG scripts alone: 9 of 11 and 11 of 16, so they miss it too.

@@ -1,0 +1,809 @@
+[
+ {
+  "iid": "django__django-12284",
+  "run": "d2b-dev1-flip-django__django-12284",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'output3'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "'C'",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'C'",
+    "changed": false
+   }
+  ],
+  "buggy": "'C'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-12284",
+  "run": "d2b-dev2-flip-django__django-12284",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'output3'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "'C'",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'C'",
+    "changed": false
+   }
+  ],
+  "buggy": "'C'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-12284",
+  "run": "d3veto-flip-django__django-12284",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'output3'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "'C'",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'C'",
+    "changed": false
+   }
+  ],
+  "buggy": "'C'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-15851",
+  "run": "p4-d2-flip-django__django-15851",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', '-c', 'select * from some_table;', 'some_database']",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', 'some_database', '-c', 'select * from some_table;', 'some_database']",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "correct",
+    "after": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', '-c', 'select * from some_table;', 'some_database']",
+    "changed": true
+   }
+  ],
+  "buggy": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', 'some_database', '-c', 'select * from some_table;']",
+  "stable": true
+ },
+ {
+  "iid": "django__django-15851",
+  "run": "d2b-dev1-flip-django__django-15851",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', '-c', 'select * from some_table;', 'some_database']",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', 'some_database', '-c', 'select * from some_table;', 'some_database']",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "correct",
+    "after": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', '-c', 'select * from some_table;', 'some_database']",
+    "changed": true
+   }
+  ],
+  "buggy": "['psql', '-U', 'postgres', '-h', 'localhost', '-p', '5432', 'some_database', '-c', 'select * from some_table;']",
+  "stable": true
+ },
+ {
+  "iid": "django__django-15851",
+  "run": "d2b-dev2-flip-django__django-15851",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "['psql', '-c', 'select * from some_table;', 'somedbname']",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "['psql', 'somedbname', '-c', 'select * from some_table;', 'somedbname']",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "correct",
+    "after": "['psql', '-c', 'select * from some_table;', 'somedbname']",
+    "changed": true
+   }
+  ],
+  "buggy": "['psql', 'somedbname', '-c', 'select * from some_table;']",
+  "stable": true
+ },
+ {
+  "iid": "django__django-15851",
+  "run": "d2b-dev3-flip-django__django-15851",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "['psql', '-U', 'someuser', '-h', 'somehost', '-p', '5432', '-c', 'select * from some_table;', 'somedbname']",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "['psql', '-U', 'someuser', '-h', 'somehost', '-p', '5432', 'somedbname', '-c', 'select * from some_table;', 'somedbname']",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "correct",
+    "after": "['psql', '-U', 'someuser', '-h', 'somehost', '-p', '5432', '-c', 'select * from some_table;', 'somedbname']",
+    "changed": true
+   }
+  ],
+  "buggy": "['psql', '-U', 'someuser', '-h', 'somehost', '-p', '5432', 'somedbname', '-c', 'select * from some_table;']",
+  "stable": true
+ },
+ {
+  "iid": "django__django-11019",
+  "run": "d2b-dev1-flip-django__django-11019",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "[]",
+    "changed": false
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "[]",
+    "changed": false
+   }
+  ],
+  "buggy": "[]",
+  "stable": true
+ },
+ {
+  "iid": "django__django-11019",
+  "run": "d2b-dev2-flip-django__django-11019",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "['text-editor.js', 'text-editor-extras.js', 'color-picker.js']",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "['text-editor.js', 'text-editor-extras.js', 'color-picker.js']",
+    "changed": true
+   }
+  ],
+  "buggy": "['text-editor-extras.js', 'color-picker.js', 'text-editor.js']",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-14817",
+  "run": "p4-d3-flip-sympy__sympy-14817",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "None",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "'AttributeError'",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "None",
+    "changed": true
+   }
+  ],
+  "buggy": "'SympifyError'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-15388",
+  "run": "p4-d2-flip-django__django-15388",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "False",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "False",
+    "changed": false
+   }
+  ],
+  "buggy": "False",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-18835",
+  "run": "p4-d3-flip-sympy__sympy-18835",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "['T', 'H', 'I', 'S', 'T', 'L', 'E']",
+    "changed": false
+   }
+  ],
+  "buggy": "['T', 'H', 'I', 'S', 'T', 'L', 'E']",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-18057",
+  "run": "d2b-dev3-flip-sympy__sympy-18057",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'no error'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "'no error'",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'no error'",
+    "changed": true
+   }
+  ],
+  "buggy": "'AttributeError'",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-16503",
+  "run": "p4-d2b-flip-sympy__sympy-16503",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'  \u221e        \\n ___       \\n \u2572         \\n  \u2572        \\n  \u2571   x + 3\\n \u2571         \\n \u203e\u203e\u203e       \\nx = 1      \\n\\n---\\n  \u221e    \\n ___   \\n \u2572     \\n  \u2572    \\n  \u2571   x\\n \u2571     \\n \u203e\u203e\u203e   \\nx = 1  \\n'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "crash: AttributeError: 'prettyForm' object has no attribute 'align'",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "crash: NameError: name 'w' is not defined",
+    "changed": true
+   }
+  ],
+  "buggy": "'  \u221e        \\n ___       \\n \u2572         \\n  \u2572   x    \\n  \u2571     + 3\\n \u2571         \\n \u203e\u203e\u203e       \\nx = 1      \\n\\n---\\n  \u221e    \\n ___   \\n \u2572     \\n  \u2572   x\\n  \u2571    \\n \u2571     \\n \u203e\u203e\u203e   \\nx = 1  \\n'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-14667",
+  "run": "p4-d3-flip-django__django-14667",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "[]",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "['id']",
+    "changed": true
+   }
+  ],
+  "buggy": "[]",
+  "stable": true
+ },
+ {
+  "iid": "django__django-14672",
+  "run": "d2b-dev2-flip-django__django-14672",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'AttributeError'",
+    "changed": false
+   },
+   {
+    "by": "P0/P1",
+    "kind": "correct",
+    "after": "'AttributeError'",
+    "changed": false
+   }
+  ],
+  "buggy": "'AttributeError'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-14672",
+  "run": "d2b-dev3-flip-django__django-14672",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'no error'",
+    "changed": true
+   },
+   {
+    "by": "P0/P1",
+    "kind": "correct",
+    "after": "'no error'",
+    "changed": true
+   }
+  ],
+  "buggy": "'TypeError'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-11999",
+  "run": "p4-d2b-flip-django__django-11999",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'something'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "'foo'",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "correct",
+    "after": "'something'",
+    "changed": true
+   }
+  ],
+  "buggy": "'foo'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-14730",
+  "run": "p4-d2-flip-django__django-14730",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'no error'",
+    "changed": false
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "crash: ValueError: Can't use a related_name='x' argument with self-referential relation.",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'ValueError'",
+    "changed": true
+   }
+  ],
+  "buggy": "'no error'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-14730",
+  "run": "d2b-dev2-flip-django__django-14730",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'[<Warning: level=30, msg=\\'related_name has no effect on ManyToManyField with a symmetrical relationship, e.g. to \"self\".\\', hint=None, obj=<django.db.models.fields.related.ManyToManyField: friends>, id=\\'fields.W345\\'>]'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "crash: ValueError: Can't use a related_name='x' argument with self-referential relation.",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "crash: ValueError: Cannot specify a related_name argument for a symmetrical ManyToManyField.",
+    "changed": true
+   }
+  ],
+  "buggy": "[]",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-15678",
+  "run": "p4-d2b-flip-sympy__sympy-15678",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'IndexError'",
+    "changed": false
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "'TypeError'",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'NameError'",
+    "changed": true
+   }
+  ],
+  "buggy": "'IndexError'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-16910",
+  "run": "p4-d2b-flip-django__django-16910",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "['demo_main\".\"id', 'demo_main\".\"main_field_1', 'demo_secondary\".\"main_id', 'demo_secondary\".\"secondary_field_1']",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "['demo_main\".\"id', 'demo_main\".\"main_field_1', 'demo_secondary\".\"main_id', 'demo_secondary\".\"secondary_field_1', 'demo_secondary\".\"secondary_field_2', 'demo_secondary\".\"secondary_field_3']",
+    "changed": false
+   }
+  ],
+  "buggy": "['demo_main\".\"id', 'demo_main\".\"main_field_1', 'demo_secondary\".\"main_id', 'demo_secondary\".\"secondary_field_1', 'demo_secondary\".\"secondary_field_2', 'demo_secondary\".\"secondary_field_3']",
+  "stable": true
+ },
+ {
+  "iid": "django__django-13768",
+  "run": "p4-d3-flip-django__django-13768",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "(['boom'], 0)",
+    "changed": false
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "(['boom'], 0)",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "crash: NameError: name 'logger' is not defined",
+    "changed": true
+   }
+  ],
+  "buggy": "(['boom'], 0)",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-21055",
+  "run": "p4-d3-flip-sympy__sympy-21055",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'0'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "'arg(a)'",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'arg(a)'",
+    "changed": false
+   }
+  ],
+  "buggy": "'arg(a)'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-15819",
+  "run": "p4-d2b-flip-django__django-15819",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "\"#   * Make sure each ForeignKey and OneToOneField has `on_delete` set to the desired behavior\\n    author = models.ForeignKey(DemoAuthor, models.DO_NOTHING)\\n    editor = models.ForeignKey(DemoAuthor, models.DO_NOTHING, related_name='demobook_editor_set')\\n    parent = models.ForeignKey('self', models.DO_NOTHING)\\n    sibling = models.ForeignKey('self', models.DO_NOTHING, related_name='demonote_sibling_set')\\n    author = models.ForeignKey(DemoAuthor, models.DO_NOTHING)\\n    book = models.ForeignKey(DemoBook, models.DO_NOTHING)\"",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "\"#   * Make sure each ForeignKey and OneToOneField has `on_delete` set to the desired behavior\\n    author = models.ForeignKey(DemoAuthor, models.DO_NOTHING)\\n    editor = models.ForeignKey(DemoAuthor, models.DO_NOTHING)\\n    parent = models.ForeignKey('self', models.DO_NOTHING)\\n    sibling = models.ForeignKey('self', models.DO_NOTHING)\\n    author = models.ForeignKey(DemoAuthor, models.DO_NOTHING)\\n    book = models.ForeignKey(DemoBook, models.DO_NOTHING)\"",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "\"name 'defaultdict' is not defined\"",
+    "changed": true
+   }
+  ],
+  "buggy": "\"#   * Make sure each ForeignKey and OneToOneField has `on_delete` set to the desired behavior\\n    author = models.ForeignKey(DemoAuthor, models.DO_NOTHING)\\n    editor = models.ForeignKey(DemoAuthor, models.DO_NOTHING)\\n    parent = models.ForeignKey('self', models.DO_NOTHING)\\n    sibling = models.ForeignKey('self', models.DO_NOTHING)\\n    author = models.ForeignKey(DemoAuthor, models.DO_NOTHING)\\n    book = models.ForeignKey(DemoBook, models.DO_NOTHING)\"",
+  "stable": true
+ },
+ {
+  "iid": "django__django-15789",
+  "run": "p4-d3-flip-django__django-15789",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'<script type=\"application/json\">\"custom:1.5\"</script>'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "correct",
+    "after": "'<script type=\"application/json\">\"custom:1.5\"</script>'",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "crash: TypeError: 'DjangoJSONEncoder' object is not callable",
+    "changed": true
+   }
+  ],
+  "buggy": "\"TypeError: json_script() got an unexpected keyword argument 'encoder'\"",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-20212",
+  "run": "p4-d3-flip-sympy__sympy-20212",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "{'0**-oo': 'zoo', '0**oo': '0'}",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "{'0**-oo': 'nan', '0**oo': 'nan'}",
+    "changed": true
+   }
+  ],
+  "buggy": "{'0**-oo': '0', '0**oo': '0'}",
+  "stable": true
+ },
+ {
+  "iid": "django__django-12308",
+  "run": "p4-d3-flip-django__django-12308",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'{\"foo\": \"bar\"}'",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "crash: AttributeError: 'JSONField' object has no attribute 'prepare_value'",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "\"{'foo': 'bar'}\"",
+    "changed": false
+   }
+  ],
+  "buggy": "\"{'foo': 'bar'}\"",
+  "stable": true
+ },
+ {
+  "iid": "django__django-16046",
+  "run": "p4-d3-flip-django__django-16046",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'None'",
+    "changed": true
+   },
+   {
+    "by": "P0/P1",
+    "kind": "correct",
+    "after": "'N,one'",
+    "changed": false
+   }
+  ],
+  "buggy": "'N,one'",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-21171",
+  "run": "p4-d3-flip-sympy__sympy-21171",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'no error'",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'no error'",
+    "changed": true
+   }
+  ],
+  "buggy": "'TypeError'",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-17655",
+  "run": "p4-d3-flip-sympy__sympy-17655",
+  "grade": "STRONG",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'GeometryError'",
+    "changed": false
+   },
+   {
+    "by": "P0",
+    "kind": "wrong",
+    "after": "'GeometryError'",
+    "changed": false
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'GeometryError'",
+    "changed": false
+   }
+  ],
+  "buggy": "'GeometryError'",
+  "stable": true
+ },
+ {
+  "iid": "django__django-11815",
+  "run": "p4-d3-flip-django__django-11815",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "\"models.CharField(default=__main__.Status['GOOD'], max_length=128)\"",
+    "changed": true
+   },
+   {
+    "by": "P0",
+    "kind": "correct",
+    "after": "\"models.CharField(default=__main__.Status['GOOD'], max_length=128)\"",
+    "changed": true
+   },
+   {
+    "by": "P1",
+    "kind": "wrong",
+    "after": "'models.CharField(default=__main__.Status[GOOD], max_length=128)'",
+    "changed": true
+   }
+  ],
+  "buggy": "\"models.CharField(default=__main__.Status('Good'), max_length=128)\"",
+  "stable": true
+ },
+ {
+  "iid": "sympy__sympy-23191",
+  "run": "p4-d2b-flip-sympy__sympy-23191",
+  "grade": "WEAK",
+  "patches": [
+   {
+    "by": "gold",
+    "kind": "gold",
+    "after": "'\u239b     \u239by_C\u239e    \u239b  5  \u239e\u239e    \\n\u239c2\u22c5sin\u239c\u2500\u2500\u2500\u239f\u22c5cos\u239d10 \u22c5t\u23a0\u239f i_C\\n\u239c     \u239c  3\u239f           \u239f    \\n\u239c     \u239d10 \u23a0           \u239f    \\n\u239c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u239f    \\n\u239c           4         \u239f    \\n\u239d         10          \u23a0    \\n\\n\u239b     \u2320                           \u239e    \\n\u239c     \u23ae       \u239by_C\u239e    \u239b  5  \u239e    \u239f k_C\\n\u239c     \u23ae -2\u22c5cos\u239c\u2500\u2500\u2500\u239f\u22c5cos\u239d10 \u22c5t\u23a0    \u239f    \\n\u239c     \u23ae       \u239c  3\u239f               \u239f    \\n\u239c  11 \u23ae       \u239d10 \u23a0               \u239f    \\n\u239c10  \u22c5\u23ae \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 dt\u239f    \\n\u239c     \u23ae             2             \u239f    \\n\u239c     \u23ae           10              \u239f    \\n\u239c     \u2321                           \u239f    \\n\u239c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u239f    \\n\u239d               4\u22c5\u03c0               \u23a0    \\n\\n\u239b   4    \u239b  5  \u239e    \u239by_C\u239e \u239e    \\n\u239c-10 \u22c5sin\u239d10 \u22c5t\u23a0\u22c5cos\u239c\u2500\u2500\u2500\u239f \u239f k_C\\n\u239c                   \u239c  3\u239f \u239f    \\n\u239c                   \u239d10 \u23a0 \u239f    \\n\u239c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u239f    \\n\u239d           2\u22c5\u03c0           \u23a0    \\n'",
+    "changed": true
+   }
+  ],
+  "buggy": "'\u239b     \u239by_C\u239e    \u239b  5  \u239e\u239e    \\n\u239c2\u22c5sin\u239c\u2500\u2500\u2500\u239f i_C\u22c5cos\u239d10 \u22c5t\u23a0\u239f\\n\u239c     \u239c  3\u239f           \u239f    \\n\u239c     \u239d10 \u23a0           \u239f    \\n\u239c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u239f    \\n\u239c           4         \u239f    \\n\u239d         10          \u23a0    \\n\\n\u239b     \u2320                           \u239e    \\n\u239c     \u23ae       \u239by_C\u239e    \u239b  5  \u239e    \u239f k_C\\n\u239c     \u23ae -2\u22c5cos\u239c\u2500\u2500\u2500\u239f\u22c5cos\u239d10 \u22c5t\u23a0    \u239f    \\n\u239c     \u23ae       \u239c  3\u239f               \u239f    \\n\u239c  11 \u23ae       \u239d10 \u23a0               \u239f    \\n\u239c10  \u22c5\u23ae \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 dt\u239f    \\n\u239c     \u23ae             2             \u239f    \\n\u239c     \u23ae           10              \u239f    \\n\u239c     \u2321                           \u239f    \\n\u239c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u239f    \\n\u239d               4\u22c5\u03c0               \u23a0    \\n\\n\u239b   4    \u239b  5  \u239e    \u239by_C\u239e \u239e    \\n\u239c-10 \u22c5sin\u239d10 \u22c5t\u23a0\u22c5cos\u239c\u2500\u2500\u2500\u239f k_C \u239f\\n\u239c                   \u239c  3\u239f \u239f    \\n\u239c                   \u239d10 \u23a0 \u239f    \\n\u239c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u239f    \\n\u239d           2\u22c5\u03c0           \u23a0    \\n'",
+  "stable": true
+ }
+]
