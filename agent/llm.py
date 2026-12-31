@@ -86,6 +86,10 @@ class Completion:
         return not self.text.strip() and not self.tool_calls
 
 
+class InvalidJSON(LLMError):
+    """complete_json got no valid JSON, not even after its repair call."""
+
+
 class ContextBudgetError(LLMError):
     """The prompt leaves too little of LLM_CONTEXT for an answer."""
 
@@ -553,4 +557,4 @@ def complete_json(role: Role, messages: list[dict], schema: type[T], *,
     try:
         return schema.model_validate(extract_json(text2))
     except (ValueError, ValidationError) as e:
-        raise LLMError(f"complete_json({schema.__name__}) failed after repair: {str(e)[:500]}") from e
+        raise InvalidJSON(f"complete_json({schema.__name__}) failed after repair: {str(e)[:500]}") from e

@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import pytest
 
 APP = Path(__file__).resolve().parent.parent / "ui" / "app.py"
-HELPERS = {"instance_label", "run_tag", "run_label", "md_escape"}
-CONSTANTS = {"PROJECT_NAMES", "LABEL_TITLE_CHARS"}
+HELPERS = {"stages_for", "instance_label", "run_tag", "run_label", "md_escape"}
+CONSTANTS = {"STAGES", "STEP_STAGES", "TERMINAL", "PROJECT_NAMES", "LABEL_TITLE_CHARS"}
 
 
 @pytest.fixture(scope="module")
@@ -80,3 +80,13 @@ def test_run_without_state_shows_its_name(ui):
 
 def test_md_escape(ui):
     assert ui.md_escape("`a_b` | [c]: d") == r"\`a\_b\` \| \[c\]\: d"
+
+
+def test_stages_of_a_run(ui):
+    keys = lambda cfg, now: [k for k, _ in ui.stages_for(cfg, now)]  # noqa: E731
+    assert keys({}, "planning") == [k for k, _ in ui.STAGES] and "patching" in keys({}, "failed")
+    steps = {"HARNESS_PATCH": "steps", "HARNESS_TRACE": False}
+    assert keys(steps, "writing") == ["planning", "localizing", "reproducing", "diagnosing", "writing", "verifying", "oracle",
+                                      "awaiting_review"]
+    assert "tracing" in keys({**steps, "HARNESS_TRACE": True}, "tracing")
+    assert ui.stages_for({}, "dreaming")[-1] == ("dreaming", "dreaming")

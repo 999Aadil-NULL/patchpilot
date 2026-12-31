@@ -1,7 +1,7 @@
 """All prompt templates. Keep them here so they're easy to tune in one place."""
 from __future__ import annotations
 
-from agent.schemas import Issue
+from agent.schemas import Issue, NoPlan
 
 ISSUE_CHARS = 12000
 
@@ -89,6 +89,8 @@ def context_block(chunks_text: str, files_text: str) -> str:
 
 
 def plan_block(plan) -> str:
+    if isinstance(plan, NoPlan):
+        return ""
     steps = "\n".join(f"  {i + 1}. {s}" for i, s in enumerate(plan.steps))
     acc = "\n".join(f"  - {a}" for a in plan.acceptance_criteria)
     return (f"## Plan ({plan.kind})\nSummary: {plan.summary}\nHypothesis: {plan.hypothesis}\n"
@@ -262,9 +264,19 @@ def patch_system(edit_format: str) -> str:
 def patch_user(issue: Issue, plan, context: str, repro_script: str, repro_base_summary: str,
                history: str = "", edit_format: str = "text", hint=None, hint_script: str = "",
                hint_failure: str = "") -> str:
+    edits = "edit_file calls" if edit_format == "tool" else "edit blocks"
+    repro = script_block(repro_script, repro_base_summary, hint, hint_script, hint_failure)
+    hist = ""
+    if history:
+        hist = (f"## Previous attempts (the tree has been reset to the original code)\n{history}\n\n"
+                "First, in 2-4 sentences, explain why the previous attempt failed. Then give a corrected "
+                f"full set of {edits} against the ORIGINAL code.\n\n")
+    return f"{_issue_block(issue)}\n\n{plan_block(plan)}{context}{repro}{hist}Write the fix now."
+
+
+def script_block(repro_script: str, repro_base_summary: str, hint=None, hint_script: str = "", hint_failure: str = "") -> str:
     """`hint` (a ReproCase of flip) and `hint_script` (v1) are shown, but the patch is not checked against them."""
     repro = ""
-    edits = "edit_file calls" if edit_format == "tool" else "edit blocks"
     if repro_script:
         repro = (f"## Reproduction script (fails on current code; must pass after your fix)\n```python\n"
                  f"{repro_script}\n```\nCurrent failure:\n```\n{repro_base_summary[-3000:]}\n```\n\n")
@@ -276,12 +288,7 @@ def patch_user(issue: Issue, plan, context: str, repro_script: str, repro_base_s
         repro = (f"## Unverified script (only a hint: it may be wrong or misread the issue, and your fix does not have to "
                  f"make it succeed)\n```python\n{hint_script}\n```\nOn the current code it ends with:\n```\n"
                  f"{hint_failure[-3000:]}\n```\n\n")
-    hist = ""
-    if history:
-        hist = (f"## Previous attempts (the tree has been reset to the original code)\n{history}\n\n"
-                "First, in 2-4 sentences, explain why the previous attempt failed. Then give a corrected "
-                f"full set of {edits} against the ORIGINAL code.\n\n")
-    return f"{_issue_block(issue)}\n\n{plan_block(plan)}{context}{repro}{hist}Write the fix now."
+    return repro
 
 
 def lint_repair_user(errors: str, edit_format: str = "text") -> str:
@@ -294,6 +301,72 @@ def lint_repair_user(errors: str, edit_format: str = "text") -> str:
             f"{errors}\n\n"
             "The tree has been reset to the original code. Give a corrected full set of edit blocks against the "
             "ORIGINAL code, in the same format.")
+
+
+# ------------------------------------------------------------------ DIAGNOSE and WRITE (HARNESS_PATCH=steps)
+DIAGNOSE_SYSTEM = (
+    "You are an expert software engineer who finds the cause of an issue in a Python repository. Another engineer will "
+    "write the fix from your diagnosis and sees only the function you name, so be exact. You cannot run code or call "
+    "tools. The plan was written before reading the code and may be wrong; trust the code, not the plan."
+)
+_DIAGNOSE_TASK = '''Find the cause of the issue. Do not write the fix. Return ONLY one JSON object in a ```json block:
+{
+ "cause": "what the code does wrong, and for which input",
+ "file": "path of the file to change",
+ "symbol": "the ONE function to change, as function or Class.method",
+ "reason": "why the fix belongs there and not in a caller or in something it calls, and what must be different after it",
+ "need": ["up to 3 names of functions, classes or constants whose code is needed to write the fix"]
+}
+- Follow the wrong behaviour from the issue through the code above to the line that causes it, before you choose.
+- Only the function in "symbol" will be changed. If the fix belongs outside a function (a class attribute, a constant, a new \
+method), give the class, or "" for module-level code.
+- Never a test file.'''
+
+
+def trail_block(trail: str) -> str:
+    if not trail:
+        return ""
+    return ("## Recorded values (only a hint)\nThe script above ran on the current code. These are plain values on the way to its "
+            f"result, oldest first, each with the function that set it. The list is not complete.\n{trail}\n\n")
+
+
+def diagnose_user(issue: Issue, plan, context: str, script: str, trail: str, history: str = "") -> str:
+    hist = ""
+    if history:
+        hist = (f"## Earlier rounds, none of them passed (the code above is still the original)\n{history}\n\n"
+                "Say in \"cause\" what was wrong in the last round: another cause, another place, or the same place with a "
+                "corrected idea. Do not repeat a diagnosis that failed.\n\n")
+    return f"{_issue_block(issue)}\n\n{plan_block(plan)}{context}{script}{trail_block(trail)}{hist}{_DIAGNOSE_TASK}"
+
+
+def redo_json(reason: str) -> str:
+    return f"This diagnosis cannot be used: {reason}\n\nReturn the corrected JSON object only, in a ```json block."
+
+
+WRITE_SYSTEM = _PATCH_ROLE + (
+    "You get a diagnosis and the one function to change. Return ONLY the whole new version of that function in one ```python "
+    "block: every line of it, also the unchanged ones, with the same name. Nothing else goes in the block: put new imports "
+    "and helper functions inside the function. You may write a brief analysis before the block. You cannot run code or "
+    "call tools."
+)
+
+
+def write_user(issue: Issue, diagnosis, target, looked_up: str, script: str, trail: str) -> str:
+    """`target` is a steps.Target. WRITE does not see the plan, the retrieved code or earlier rounds."""
+    whole = target.kind == "function"
+    what = {"function": f"The function to change: `{target.symbol}`", "module": "The code to change (module level)",
+            "class": f"The class to change: `{target.symbol}`"}.get(target.kind, f"The code to change: `{target.symbol}`")
+    lookup = f"## Related code (for reading, do not change it)\n{looked_up}\n\n" if looked_up else ""
+    end = (f"Write the whole new version of `{target.symbol}` now." if whole else
+           f"Write the fix now as edit blocks for {target.path}.")
+    return (f"{_issue_block(issue)}\n\n## Diagnosis\nCause: {diagnosis.cause}\nWhy here: {diagnosis.reason}\n\n"
+            f"## {what}\n{target.path}\n```python\n{target.code}\n```\n\n{lookup}{script}{trail_block(trail)}{end}")
+
+
+def redo_write(reason: str, whole: bool) -> str:
+    return (f"This cannot be used: {reason}\n\nThe code has been reset to the original. "
+            + ("Return the whole corrected function in one ```python block." if whole else
+               "Give a corrected full set of edit blocks against the ORIGINAL code, in the same format."))
 
 
 # ------------------------------------------------------------------ REFLECT

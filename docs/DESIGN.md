@@ -582,8 +582,10 @@ and `HARNESS_SCRIPT_VETO=0`.
   output, and ask for a different or a corrected cause. At most 3 rounds (`MAX_ATTEMPTS`, never more than 3).
 - **Redo.** If a check of DIAGNOSE or WRITE fails, redo only that state, once, with the reason.
 - **Limit.** 12 model calls per issue in these states, counted by code. 3 rounds with every redo use exactly 12.
-- **RUN is unchanged.** Same related tests, same comparison, same acceptance as with `HARNESS_PATCH=v1`. In particular, with
-  `v1` scripts a patch without any related test file is not accepted. REFLECT is not called; DIAGNOSE does its job.
+- **RUN is unchanged.** Same related tests and same comparison as with `HARNESS_PATCH=v1`. In particular, with `v1` scripts a
+  patch without any related test file is not accepted. REFLECT is not called; DIAGNOSE does its job. One consequence: with
+  `v1` scripts REFLECT can accept a patch although old tests newly fail, if it says they all expect the old behaviour.
+  Nothing does that with `steps`.
 - **"Did `got` change" is not used.** It missed its rule in step 1 (`results/d4/signal.md`), so nothing goes back to
   DIAGNOSE because of it.
 

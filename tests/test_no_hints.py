@@ -1,8 +1,10 @@
 """hints_text is later discussion of the issue and can reveal the fix: no prompt may contain it."""
 from agent import dataset, prompts
-from agent.schemas import Issue, Plan
+from agent.schemas import Diagnosis, Issue, Plan
+from agent.steps import Target
 
 SECRET = "SECRET-HINT-the-fix-is-in-foo"
+WHERE = Target("a.py", "f", "function", 1, 2, "def f():\n    pass")
 PLAN = Plan(kind="bug", summary="s", hypothesis="h", steps=["a"], acceptance_criteria=["b"], search_terms=["c"])
 
 
@@ -18,6 +20,8 @@ def all_prompts(issue: Issue) -> dict[str, str]:
         "blind_user": prompts.blind_user(issue, "setup", "body"),
         "focus_user": prompts.focus_user(issue, PLAN, "ctx", "map"),
         "patch_user": prompts.patch_user(issue, PLAN, "ctx", "script", "failure", "history"),
+        "diagnose_user": prompts.diagnose_user(issue, PLAN, "ctx", "script", "trail", "history"),
+        "write_user": prompts.write_user(issue, Diagnosis(cause="c", file="a.py"), WHERE, "code", "script", "trail"),
         "reflect_user": prompts.reflect_user(issue, PLAN, "diff", "script", "out", "failures"),
         "repro_fix_user": prompts.repro_fix_user(issue, PLAN, "ctx", "script", "out", "analysis"),
     }

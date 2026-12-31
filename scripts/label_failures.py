@@ -49,12 +49,13 @@ def analyse(row: dict, run: Path, patch: str) -> dict:
            "failure_reason": row["failure_reason"][:300]}
     if s is None:
         return {**out, "label": "wrong_file", "stopped_before_patch": True}
-    prompt_fp = run / "prompts" / "patch_1.json"
-    messages = json.loads(prompt_fp.read_text(encoding="utf-8")) if prompt_fp.exists() else []
+    # HARNESS_PATCH=steps has two prompts per round; code in either of them was shown
+    prompts = [run / "prompts" / f"{name}_1.json" for name in ("patch", "diagnose", "write")]
+    messages = [m for p in prompts if p.exists() for m in json.loads(p.read_text(encoding="utf-8"))]
     prompt = "\n".join(m["content"] for m in messages)
     events = [json.loads(ln) for ln in (run / "events.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
     calls = [e for e in events if e["type"] == "llm_call"]
-    patch_calls = [c for c in calls if c["stage"] == "patching" and not c.get("error")]
+    patch_calls = [c for c in calls if c["stage"] in ("patching", "diagnosing") and not c.get("error")]
     graded_n = next((e["attempt"] for e in events if e["stage"] == "oracle" and e["type"] == "start"), None)
     graded = next((a for a in s.attempts if a.n == graded_n), None)
     log = s.oracle.log_tail if s.oracle else ""

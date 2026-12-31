@@ -262,6 +262,9 @@ class Visit:
 class Walk:
     functions: list[tuple[str, str, int, int]] = field(default_factory=list)   # file, function, first line, distance
     trail: str = ""
+    trail_steps: list[tuple[str, str]] = field(default_factory=list)   # (value, function) of the trail, none left out
+    trail_name: str = ""
+    trail_end: str = ""
     start: str = ""              # got | exception | ""
     visits: int = 0
     stopped: bool = False        # MAX_VISITS was reached
@@ -735,27 +738,27 @@ class Walker:
         out.visits, out.stopped = len(self.visits), len(self.visits) >= MAX_VISITS
         out.functions = [(*k, d) for k, d in sorted(self.reached.items(), key=lambda x: x[1])
                          if k[0] != SCRIPT and not k[1].startswith("<")]
-        out.trail = self.trail()
+        out.trail = self.trail(out)
         return out
 
     def label(self, call: int) -> str:
         name = self.calls[call][1] if call in self.calls else ""
         return "the script" if self.path(call) == SCRIPT and name == "<module>" else name
 
-    def trail(self) -> str:
+    def trail(self, out: Walk) -> str:
         """The longest chain of plain values that leads to the failure, one value per function, oldest first. A value that
         only passes through a function is left out."""
         def chain(v: Optional[Visit]) -> list[Visit]:
-            out: list[Visit] = []
+            seen: list[Visit] = []
             while v is not None:
                 if not v.data and v.call != self.visits[0].call:     # a condition only counts where it fails
                     return []
-                if v.value and out and out[-1].call == v.call:
-                    out[-1] = v                 # the value a function had last
-                elif v.value and self.path(v.call) != SCRIPT and not (out and out[-1].value == v.value):
-                    out.append(v)
+                if v.value and seen and seen[-1].call == v.call:
+                    seen[-1] = v                # the value a function had last
+                elif v.value and self.path(v.call) != SCRIPT and not (seen and seen[-1].value == v.value):
+                    seen.append(v)
                 v = v.came_from
-            return out
+            return seen
         best: list[Visit] = []
         for v in self.visits:
             if v.value and len(found := chain(v)) >= len(best):
@@ -767,6 +770,7 @@ class Walker:
         if len(steps) > TRAIL - 1:
             steps = steps[:3] + ["..."] + steps[-(TRAIL - 5):]
         name = next((v.name for v in best if v.name.isidentifier() and v.name not in ("return", "raise")), "value")
+        out.trail_steps, out.trail_name, out.trail_end = [(v.value, self.label(v.call)) for v in best], name, end
         return (f"{name}: " + " -> ".join([*steps, f"fails in {end}"])) if steps else ""
 
 

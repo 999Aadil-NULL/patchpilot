@@ -28,6 +28,8 @@ STAGES = [
     ("planning", "Plan"), ("localizing", "Localize"), ("reproducing", "Reproduce"),
     ("patching", "Patch"), ("verifying", "Verify"), ("oracle", "Oracle"), ("awaiting_review", "Review"),
 ]
+# HARNESS_PATCH=steps has other stages in the middle
+STEP_STAGES = [*STAGES[:3], ("tracing", "Trace"), ("diagnosing", "Diagnose"), ("writing", "Write"), *STAGES[4:]]
 TERMINAL = {"awaiting_review", "approved", "failed"}
 STALE_S = 15 * 60
 PROJECT_NAMES = {"django/django": "Django", "sympy/sympy": "SymPy", "psf/requests": "Requests",
@@ -222,6 +224,14 @@ def badge(label: str, value: str, kind: str) -> str:
             f"<span style='font-size:1.25em'>{value}</span></div>")
 
 
+def stages_for(run_config: dict, current: str) -> list[tuple[str, str]]:
+    """The stages of a run. A status that is not known here is shown as plain text."""
+    stages = STEP_STAGES if run_config.get("HARNESS_PATCH") == "steps" else STAGES
+    if not run_config.get("HARNESS_TRACE"):
+        stages = [s for s in stages if s[0] != "tracing"]
+    return stages + ([] if current in {k for k, _ in stages} | TERMINAL else [(current, current)])
+
+
 def stage_timeline(events: list[dict], state: RunState | None, phase: str) -> None:
     starts: dict[str, float] = {}
     ends: dict[str, float] = {}
@@ -237,8 +247,9 @@ def stage_timeline(events: list[dict], state: RunState | None, phase: str) -> No
         elif t == "error" and not e.get("warning"):
             errors.add(s)
     current = state.status if state else "planning"
-    cols = st.columns(len(STAGES))
-    for col, (key, label) in zip(cols, STAGES):
+    stages = stages_for(state.run_config if state else {}, current)
+    cols = st.columns(len(stages))
+    for col, (key, label) in zip(cols, stages):
         if key in errors:
             icon = "❌"
         elif key == "awaiting_review":
@@ -373,6 +384,9 @@ def render_run(run_id: str) -> None:
                     chosen = next((c for c in a.candidates if c.get("selected")), {})
                     st.info(f"{len(a.candidates)} candidates, selected #{chosen.get('index', '?')}: "
                             f"{chosen.get('reason', '')}")
+                if a.diagnosis:
+                    st.markdown(f"**Diagnosis:** `{a.diagnosis.symbol or 'module level'}` in `{a.diagnosis.file}`")
+                    st.markdown(a.diagnosis.cause)
                 if a.apply_errors:
                     st.error("Apply errors:\n\n" + "\n\n".join(a.apply_errors))
                 c1, c2 = st.columns(2)

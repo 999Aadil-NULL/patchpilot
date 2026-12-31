@@ -22,6 +22,14 @@ class Plan(BaseModel):
     search_terms: list[str]  # identifiers/files/strings to grep for
 
 
+class NoPlan(Plan):
+    """PLAN gave no valid JSON (HARNESS_PATCH=steps goes on). Only retrieval uses it; prompts leave the plan out."""
+    kind: Literal["bug", "feature"] = "bug"
+    hypothesis: str = ""
+    steps: list[str] = []
+    acceptance_criteria: list[str] = []
+
+
 class CodeChunk(BaseModel):
     file_path: str
     symbol: str
@@ -59,6 +67,15 @@ class TestResult(BaseModel):
     failure_summary: str = ""  # trimmed traceback
 
 
+class Diagnosis(BaseModel):
+    """D4: what DIAGNOSE says about the bug."""
+    cause: str
+    file: str
+    symbol: str = ""              # function, Class.method or class; empty = module-level code
+    reason: str = ""
+    need: list[str] = []          # names whose code WRITE should see
+
+
 class Attempt(BaseModel):
     n: int
     edits: list[EditBlock] = []
@@ -74,6 +91,10 @@ class Attempt(BaseModel):
     checks_run: dict = {}         # what was and was not checked, for the reviewer
     new_failures: list[str] = []  # newly failing tests; their output is in regression.failure_summary
     review_note: str = ""         # REFLECT's opinion; it never changes the label
+    # D4, only filled with HARNESS_PATCH=steps
+    diagnosis: Optional[Diagnosis] = None
+    edit_kind: str = ""           # function (swapped whole) | text
+    looked_up: list[str] = []     # "path:symbol" of the code LOOK UP added
 
 
 class ReproCase(BaseModel):
@@ -111,7 +132,7 @@ class RunState(BaseModel):
     run_id: str
     issue: Issue
     status: Literal[
-        "planning", "localizing", "reproducing", "patching", "verifying",
+        "planning", "localizing", "reproducing", "tracing", "patching", "diagnosing", "writing", "verifying",
         "oracle", "awaiting_review", "approved", "failed",
     ] = "planning"
     plan: Optional[Plan] = None
@@ -128,6 +149,7 @@ class RunState(BaseModel):
     # HARNESS_SCRIPT_VETO=0: the accepted script and its failure at base. repro_script is then empty
     hint_script: str = ""
     hint_failure: str = ""
+    value_trail: str = ""         # HARNESS_TRACE=1: shown as a hint
     stopped_after: str = ""       # "reproduce" when the run was asked to stop there
     # D2, only filled with HARNESS_REPRO=flip
     repro_grade: str = ""         # STRONG | WEAK | NONE. repro_script is set only for STRONG

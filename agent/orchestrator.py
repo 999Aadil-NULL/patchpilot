@@ -1,5 +1,7 @@
 """State machine: PLAN → LOCALIZE → REPRODUCE → [PATCH → VERIFY → (REFLECT)]×≤MAX_ATTEMPTS → ORACLE → AWAITING_REVIEW
 
+With HARNESS_PATCH=steps the loop is [DIAGNOSE → LOOK UP → WRITE → VERIFY]×≤3, and TRACE may come before it.
+
 Writes runs/<run_id>/events.jsonl (via emit) and state.json after every stage. Never raises:
 any exception ends the run with status "failed" + failure_reason.
 """
@@ -14,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from agent import config, edit_tool, flip, llm, lookup, prompts
+from agent import config, edit_tool, flip, llm, lookup, prompts, steps
 from agent.config import CACHE_DIR
 from agent.dataset import get_issue
 from agent.guards import describe_errors, syntax_check
@@ -25,11 +27,14 @@ from agent.localize import fill, v2
 from agent.localize.ast_index import rank_chunks
 from agent.localize import retrieve
 from agent.localize.retrieve import _chunks_text, localize
+from agent.localize.record import SCRIPT, record
 from agent.localize.trace import TracedCall, refine_context, trace_repro
+from agent.localize.walk import walk
 from agent.oracle import grade
 from agent.patcher import apply_edits, parse_edits
 from agent.sandbox import REPRO_FILE, Sandbox, failure_summary
-from agent.schemas import Attempt, ContextBundle, ExecResult, Plan, ReproCase, RunState, TestResult
+from agent.schemas import (Attempt, ContextBundle, Diagnosis, ExecResult, NoPlan, Plan, ReproCase, RunState,
+                           TestResult)
 from agent.select import select
 from agent.starter import starter_for
 
@@ -133,6 +138,8 @@ def _cannot_run(res: TestResult, statuses: dict[str, str]) -> str:
 
 class Orchestrator:
     stop_after: str = ""
+    _step_calls: int = 0             # HARNESS_PATCH=steps: model calls of DIAGNOSE and WRITE so far
+    _ran: frozenset | set = frozenset()   # HARNESS_TRACE=1: (file, first line) of the functions that the script ran
     _hint: ReproCase | None = None   # flip only: a WEAK script, or any script with HARNESS_SCRIPT_VETO=0
 
     def __init__(self, instance_id: str, run_id: str | None = None, stop_after: str = ""):
@@ -208,12 +215,19 @@ class Orchestrator:
             self.ev("start")
 
         # PLAN
-        plan = llm.complete_json("planner", [
-            {"role": "system", "content": prompts.PLAN_SYSTEM_WITH_CODE if with_v2 else prompts.PLAN_SYSTEM},
-            {"role": "user", "content": prompts.plan_user(self.issue, self.context_text)},
-        ], Plan)
-        self.state.plan = plan
-        self.ev("result", plan=plan.model_dump())
+        try:
+            plan = llm.complete_json("planner", [
+                {"role": "system", "content": prompts.PLAN_SYSTEM_WITH_CODE if with_v2 else prompts.PLAN_SYSTEM},
+                {"role": "user", "content": prompts.plan_user(self.issue, self.context_text)},
+            ], Plan)
+            self.state.plan = plan
+            self.ev("result", plan=plan.model_dump())
+        except llm.InvalidJSON as e:
+            if config.HARNESS_PATCH != "steps":
+                raise
+            text = self.issue.problem_statement
+            plan = NoPlan(summary=text.strip().split("\n", 1)[0][:300], search_terms=steps.names_in_issue(text))
+            self.ev("info", message="plan_failed", reason=str(e)[:300], search_terms=plan.search_terms)
         self.ev("end")
 
         # LOCALIZE (v1)
@@ -243,6 +257,8 @@ class Orchestrator:
             self._refine_from_trace()
         if not config.HARNESS_SCRIPT_VETO:
             self._script_as_hint()
+        if config.HARNESS_TRACE:
+            self._trace_values()
         self.patch_context = self.context_text
         if config.HARNESS_FOCUS:
             self._stage("localizing")
@@ -294,8 +310,8 @@ class Orchestrator:
 
         # PATCH / VERIFY loop
         verified: Attempt | None = None
-        for n in range(1, config.MAX_ATTEMPTS + 1):
-            att = self._attempt(n, plan)
+        for n in range(1, self._max_rounds() + 1):
+            att = self._next_attempt(n, plan)
             self.state.attempts.append(att)
             self._save()
             if self._attempt_ok(att):
@@ -331,8 +347,8 @@ class Orchestrator:
 
     def _run_labelled(self, plan: Plan) -> None:
         """HARNESS_REPRO=flip: code labels every attempt, and the best label is submitted, not the last attempt."""
-        for n in range(1, config.MAX_ATTEMPTS + 1):
-            att = self._attempt(n, plan)
+        for n in range(1, self._max_rounds() + 1):
+            att = self._next_attempt(n, plan)
             self._label(att)
             self.state.attempts.append(att)
             self._save()
@@ -653,7 +669,17 @@ class Orchestrator:
                 att.apply_errors = ["Edits produced no change to the code."]
             return att
 
-        # VERIFY
+        self._verify(att)
+        if not self._attempt_ok(att) and (att.repro is not None or att.regression is not None):
+            self._reflect(att, plan)
+        self.ev("result", attempt=n, ok=self._attempt_ok(att))
+        self.ev("end", attempt=n)
+        return att
+
+    def _verify(self, att: Attempt) -> None:
+        """Run the script (only with HARNESS_SCRIPT_VETO=1) and the related tests. The caller ends the stage."""
+        assert self.sb is not None
+        n = att.n
         self._stage("verifying")
         self.ev("start", attempt=n)
         if self.state.repro_script:
@@ -665,11 +691,199 @@ class Orchestrator:
             self.ev("info", attempt=n, check="regression", files=att.regression_files, passed=att.regression.passed,
                     new_failures=self._new_failures.get(n, [])[:20])
         self._save_checks(att)
-        if not self._attempt_ok(att) and (att.repro is not None or att.regression is not None):
-            self._reflect(att, plan)
+
+    # -------------------------------------------------------------- HARNESS_PATCH=steps
+    def _max_rounds(self) -> int:
+        return min(config.MAX_ATTEMPTS, steps.MAX_ROUNDS) if config.HARNESS_PATCH == "steps" else config.MAX_ATTEMPTS
+
+    def _next_attempt(self, n: int, plan: Plan) -> Attempt:
+        return self._round(n, plan) if config.HARNESS_PATCH == "steps" else self._attempt(n, plan)
+
+    def _trace_values(self) -> None:
+        """Values on the way to the result of a STRONG or WEAK flip script, for the prompts. Any failure: no trail."""
+        assert self.sb is not None and self.state.context is not None
+        case = self._hint or next((t for t in self.state.repro_tries if t.grade == "STRONG"), None)
+        self._stage("tracing")
+        self.ev("start")
+        if case is None:
+            self.ev("info", message="value_trail", trail="", skipped="no STRONG or WEAK script")
+        else:
+            try:
+                trace = record(self.sb, case.setup, case.body, flip.body_line(case.setup), self.state.context.candidate_files)
+                found = walk(trace, self.repo_dir)
+                self._ran = {(trace.files[c[2]], c[3]) for c in trace.calls if trace.files[c[2]] != SCRIPT}
+                self.state.value_trail = steps.readable_trail(found.trail_steps, found.trail_name, found.trail_end)
+                self.ev("info", message="value_trail", trail=self.state.value_trail, full=found.trail[:1000],
+                        n_lines=trace.n_lines, n_functions=len(self._ran), partial=trace.partial,
+                        skipped="" if self.state.value_trail else "the run was stopped" if trace.stopped else "nothing readable")
+            except Exception as e:  # a hint is never worth the run
+                self.ev("info", message="value_trail", trail="", skipped=f"{type(e).__name__}: {e}"[:300])
+        self.sb.reset()
+        self.ev("end")
+
+    def _round(self, n: int, plan: Plan) -> Attempt:
+        """DIAGNOSE → LOOK UP → WRITE → RUN. What failed is in the attempt; the next DIAGNOSE reads it."""
+        assert self.sb is not None
+        self.sb.reset()
+        att = Attempt(n=n)
+        target = self._diagnose(att, plan)
+        if target is not None:
+            self._write(att, target)
+        if att.apply_errors or not att.diff.strip():
+            return att
+        self._verify(att)
         self.ev("result", attempt=n, ok=self._attempt_ok(att))
         self.ev("end", attempt=n)
         return att
+
+    def _ask_step(self, role: str, messages: list[dict], temperature: float, **kw) -> str:
+        """One model call of DIAGNOSE or WRITE, counted against the limit."""
+        if self._step_calls >= steps.MAX_CALLS:
+            raise steps.Problem(f"the limit of {steps.MAX_CALLS} model calls is used up")
+        self._step_calls += 1
+        return llm.complete(role, messages, temperature=temperature, **kw)
+
+    def _script_text(self) -> str:
+        base = self.state.repro_base.failure_summary if self.state.repro_base else ""
+        return prompts.script_block(self.state.repro_script, base, self._hint, self.state.hint_script,
+                                    self.state.hint_failure)
+
+    def _rounds_so_far(self) -> str:
+        """Earlier diagnoses with what came of them, for DIAGNOSE."""
+        parts = []
+        for a in self.state.attempts:
+            lines = [f"### Round {a.n}"]
+            if a.diagnosis:
+                lines.append(f"Diagnosis: `{a.diagnosis.symbol or 'module level'}` in {a.diagnosis.file}. {a.diagnosis.cause}")
+            if a.diff.strip():
+                lines.append(f"Patch:\n```diff\n{a.diff[:4000]}\n```")
+            new = self._new_failures.get(a.n, [])
+            if a.apply_errors:
+                lines.append("No usable patch: " + "\n".join(a.apply_errors)[:2000])
+            elif a.repro is not None and not a.repro.passed:
+                lines.append(f"The reproduction script still fails:\n```\n{a.repro.failure_summary[-2500:]}\n```")
+            elif a.regression is None:
+                lines.append("The patch applied, but no existing test for this file was found, so nothing confirms it.")
+            elif not a.regression.passed:
+                lines.append(f"Existing tests that pass without the patch and fail with it: {', '.join(new[:10])}\n```\n"
+                             f"{a.regression.failure_summary[-2500:]}\n```")
+            parts.append("\n".join(lines))
+        return "\n\n".join(parts)
+
+    def _diagnose(self, att: Attempt, plan: Plan) -> steps.Target | None:
+        """The place to change, or None after two answers that cannot be used."""
+        assert self.sb is not None
+        self._stage("diagnosing")
+        self.ev("start", attempt=att.n)
+        messages = [{"role": "system", "content": prompts.DIAGNOSE_SYSTEM},
+                    {"role": "user", "content": prompts.diagnose_user(
+                        self.issue, plan, self.patch_context, self._script_text(), self.state.value_trail,
+                        self._rounds_so_far())}]
+        save_json(self.run_id, f"prompts/diagnose_{att.n}.json", messages)
+        target, reason = None, ""
+        for i in range(2):
+            try:
+                reply = self._ask_step("planner", messages, 0.2 if att.n == 1 else 0.5, kind="json")
+            except steps.Problem as e:
+                reason = str(e)
+                break
+            try:
+                said = Diagnosis.model_validate(llm.extract_json(reply))
+                said.file = steps.clean_path(said.file)
+                att.diagnosis = said
+                target = steps.resolve(self._source(said.file), said.file, said.symbol)
+                break
+            except (ValueError, steps.Problem) as e:   # ValidationError is a ValueError
+                reason = str(e)[:1500]
+                self.ev("info", message="diagnosis_redo", attempt=att.n, try_n=i + 1, reason=reason)
+                messages = messages + [{"role": "assistant", "content": reply},
+                                       {"role": "user", "content": prompts.redo_json(reason)}]
+        if target is None:
+            att.apply_errors = [f"DIAGNOSE: {reason}"]
+        else:
+            if self._ran and target.kind != "module" and not any(
+                    f == target.path and target.start <= line <= target.end for f, line in self._ran):
+                self.ev("info", message="diagnosis_off_path", attempt=att.n, symbol=target.symbol)
+            self.ev("result", attempt=att.n, diagnosis=att.diagnosis.model_dump(), kind=target.kind, symbol=target.symbol)
+        self.ev("end", attempt=att.n)
+        return target
+
+    def _source(self, path: str) -> str:
+        """Text of a file on the current tree. Raises steps.Problem if it may not or cannot be changed."""
+        assert self.sb is not None
+        if not path or path.startswith("/") or ".." in path.split("/"):
+            raise steps.Problem(f"`{path}` is not a path inside the repository.")
+        if is_test_path(path) or path == REPRO_FILE:
+            raise steps.Problem(f"{path} is a test file. The fix belongs into the code that the tests check.")
+        try:
+            return self.sb.read_file(path)
+        except (FileNotFoundError, IsADirectoryError):
+            files = self.state.context.candidate_files if self.state.context else []
+            raise steps.Problem(f"There is no file {path}. Files shown to you: {', '.join(files)}.") from None
+
+    def _write(self, att: Attempt, target: steps.Target) -> None:
+        """LOOK UP and WRITE. Sets edits, diff and, if two replies cannot be used, apply_errors."""
+        assert self.sb is not None and att.diagnosis is not None and self.state.context is not None
+        self._stage("writing")
+        self.ev("start", attempt=att.n)
+        chunks, missing = steps.look_up(
+            self.repo_dir, build_repomap(self.repo_dir, cache_key=self.issue.instance_id), target, att.diagnosis.need,
+            self.state.context.candidate_files, self._ran)
+        att.looked_up = [f"{c.file_path}:{c.symbol}" for c in chunks]
+        self.ev("info", message="looked_up", attempt=att.n, need=att.diagnosis.need, shown=att.looked_up, missing=missing)
+        whole = target.kind == "function"
+        att.edit_kind = "function" if whole else "text"
+        messages = [{"role": "system", "content": prompts.WRITE_SYSTEM if whole else prompts.PATCH_SYSTEM},
+                    {"role": "user", "content": prompts.write_user(
+                        self.issue, att.diagnosis, target, _chunks_text(chunks, max_chars=10**9), self._script_text(),
+                        self.state.value_trail)}]
+        save_json(self.run_id, f"prompts/write_{att.n}.json", messages)
+        source = self._source(target.path)
+        for i in range(2):
+            try:
+                reply = self._ask_step("coder", messages, 0.2 if att.n == 1 else 0.5, max_tokens=8192, kind="patch")
+            except steps.Problem as e:
+                att.apply_errors = att.apply_errors or [str(e)]
+                break
+            self.sb.reset()
+            att.edits, att.apply_errors = [], []
+            try:
+                self._apply_step(att, target, source, reply, last=i == 1)
+                break
+            except steps.Problem as e:
+                att.apply_errors = [str(e)[:3000]]
+                self.ev("info", message="write_redo", attempt=att.n, try_n=i + 1, reason=att.apply_errors[0])
+                messages = messages + [{"role": "assistant", "content": reply},
+                                       {"role": "user", "content": prompts.redo_write(att.apply_errors[0], whole)}]
+        att.diff = self.sb.diff()
+        self.ev("result", attempt=att.n, edit_kind=att.edit_kind, n_edits=len(att.edits), apply_errors=att.apply_errors,
+                diff=att.diff)
+        self.ev("end", attempt=att.n)
+
+    def _apply_step(self, att: Attempt, target: steps.Target, source: str, reply: str, last: bool) -> None:
+        """Apply a WRITE reply to the tree. Raises steps.Problem with the reason if it cannot be used."""
+        assert self.sb is not None
+        if target.kind == "function":
+            new, edit = steps.swap(source, target, reply)
+            att.edits = [edit]
+            self.sb.write_file(target.path, new)
+        else:
+            self._apply(llm.Completion(text=reply), att)
+            if att.apply_errors:
+                raise steps.Problem("\n".join(att.apply_errors))
+        errors = syntax_check(self.sb, sorted({e.file_path for e in att.edits}))
+        if errors:
+            raise steps.Problem("the result does not compile.\n" + describe_errors(self.sb, errors))
+        diff = self.sb.diff()
+        if not diff.strip():
+            raise steps.Problem("your edits change nothing.")
+        same = next((a.n for a in self.state.attempts if a.diff == diff), None)
+        if same:
+            raise steps.Problem(f"this is the same patch as in round {same}, which did not pass. Fix the bug in another way.")
+        if target.kind != "function" and not steps.touches(target, source, self.sb.read_file(target.path)):
+            if not last:
+                raise steps.Problem(f"your edits do not change `{target.symbol or target.path}`, which the diagnosis names.")
+            self.ev("info", message="edit_off_diagnosis", attempt=att.n, files=sorted({e.file_path for e in att.edits}))
 
     def _candidate(self, i: int, n: int, messages: list[dict],
                    temperature: float | None = None) -> tuple[Attempt, dict]:
