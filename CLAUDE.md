@@ -127,6 +127,8 @@ and the thinking mode in `run_config`.
 | P0 against P1, prompt size on patches (GATE) | done, at GATE; back to `HARNESS_FILL=0` | `git log --grep "^P0P1:"` | 40 dev issues (`data/dev40.json`), full pipeline, ornith9b, one run each. Officially resolved: P0 (`0`) 9/40, P1 (`merge`) 6/40; only P0 5, only P1 2. Wrong patches our tests accepted: 11 and 18. The rule needed P1 to resolve at least as many. See `results/p0p1/notes.md` |
 | D4 patch in steps (GATE) | done, at GATE; `steps` stays off, no final check | `git log --grep "^D4:"` | Step 1: a change of `got` is not used as a signal. Step 2: practice runs on the 15 `for_d4` issues, no evidence. Officially resolved: current pipeline 5/15, `steps` 3/15, with `flip` 3/15, with `flip` and trail 3/15. Wrong patches our tests accepted: 2, 9, 8, 10. See `results/d4/notes.md` |
 | A1 shell agent instead of the pipeline (GATE) | done, at GATE; agent not better | `git log --grep "^A1:"` | mini-SWE-agent v3.1.0 with ornith9b, thinking off, outside the pipeline (`scripts/a1/`). The 15 `for_d4` issues, one run, officially resolved: agent 3/15, pipeline 5/15. The rule needed 6 to go on. 10 of 15 reached the limit of 60 steps, none the 40 minutes. See `results/a1/notes.md` |
+| A2 the pipeline with `gemini-helium` (GATE) | blocked: Google rejects the stored API key | `git log --grep "^A2:"` | Is the model the limit? The 15 `for_d4` issues, setting A. 9 or more: the model is the main limit; 6 to 8 unclear; 5 or fewer: the pipeline is also a limit |
+| A3 the shell agent with 250 steps (GATE) | running | `git log --grep "^A3:"` | 20 of the 40 P0/P1 issues against P0 (3/20). New direction only with at least 6, otherwise closed for good |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
 
@@ -359,3 +361,6 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   would be post hoc. It is one run per issue, so 3 against 5 shows no gain, not that the agent is worse.
 - A1: the agent looked at the git history on 13 of 15 issues. Any later agent run needs the single commit (`scripts/a1/hide_history.sh`)
   and no network.
+- Human decision, 2026-12-31: A1 is accepted, at 60 steps the agent is not better. A2 and A3 are the last two diagnostic experiments; specs and
+  rules are in `docs/DESIGN.md`, committed before any run.
+- A2, 2026-12-31: Google answers 401 "API key not valid" to the key in `.env`, also on the free call that lists the models. It needs a new key.

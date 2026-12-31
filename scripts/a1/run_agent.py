@@ -107,6 +107,7 @@ def main() -> int:
     ap.add_argument("--tasks", required=True)
     ap.add_argument("--instance", required=True)
     ap.add_argument("--thinking", choices=["on", "off"], required=True)
+    ap.add_argument("--steps", type=int, default=60, help="step limit: 60 in A1, 250 in A3")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     assert __version__ == VERSION, f"mini-SWE-agent {__version__}, expected {VERSION}"
@@ -120,6 +121,10 @@ def main() -> int:
     assert set(task) == {"instance_id", "image", "issue"}
 
     cfg = yaml.safe_load((HERE / "a1.yaml").read_text())
+    agent_cfg, told = cfg["agent"], "at most 60 responses"
+    assert agent_cfg["step_limit"] == 60 and agent_cfg["instance_template"].count(told) == 1
+    agent_cfg["step_limit"] = args.steps
+    agent_cfg["instance_template"] = agent_cfg["instance_template"].replace(told, f"at most {args.steps} responses")
     body = cfg["model"]["model_kwargs"]["extra_body"]
     body["chat_template_kwargs"] = {"enable_thinking": args.thinking == "on"}
     traj = out / f"{args.instance}.traj.json"
@@ -156,7 +161,7 @@ def main() -> int:
         tokens = usage(agent.messages)
         actions = [a["command"] for m in agent.messages for a in (m.get("extra") or {}).get("actions") or []]
         result = {
-            "instance_id": args.instance, "thinking": args.thinking, "exit": info.get("exit_status", ""), "error": error,
+            "instance_id": args.instance, "thinking": args.thinking, "step_limit": args.steps, "exit": info.get("exit_status", ""), "error": error,
             "steps": agent.n_calls, "commands": len(actions), "seconds": round(seconds, 1),
             "model_s": round(sum(c["s"] for c in agent.calls), 1),
             "max_context": max((t["prompt"] + t["completion"] for t in tokens), default=0),

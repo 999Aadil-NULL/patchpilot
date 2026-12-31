@@ -710,6 +710,51 @@ the first edit, and the three most common ways it failed.
 
 ---
 
+## A2. The same pipeline with a much stronger model (human decision, 2026-12-31)
+
+Question: is the model the limit? A diagnostic experiment, not a new direction.
+
+- **Pipeline.** The code and all `HARNESS_*` settings of setting A in `scripts/run_d4.sh` (the 5/15 run, `results/d4-base-a`). Nothing under
+  `agent/` changes. The same 15 `for_d4` issues, one run each, official grading.
+- **Model.** `gemini-helium` for both roles. On 2026-12-31 Google's price page lists it as "Free of charge" for input and output on
+  the free tier; Pro, Carbon and Neon are paid only. It is the newest free model, and on Google's own model card it is ahead of
+  `gemini-4-hydrogen` (SWE-sweep with mini-SWE 9.1% against 5.3%). No other model is used as a fallback.
+- **What has to differ.** Thinking cannot be turned off for this model, so it stays at its default, `high`. It ignores temperature. Replies may have up
+  to 65,536 tokens, because thinking counts as output. `LLM_CONTEXT` is not set, because it describes llama-server.
+- **No cost.** The key must belong to a project without billing; only the human can check that, so the runner asks for `--no-billing`. All
+  requests go through a small local relay (`scripts/a2/relay.py`), which holds the key, allows only this model and passes on only
+  messages and token limit: no tools, no search. The key is never printed or logged.
+- **Quota.** Google shows the free limits only in AI Studio. Reports from others say 5 requests per minute and 20 per day for Flash models; the
+  5/15 run needed 7.9 model calls per issue, about 120 in total, so about 6 days at 20 per day. The relay waits for the limit per minute. When the limit per day
+  is used up, the runner sleeps until midnight Pacific time. An issue during which the provider failed is not recorded and runs again; its
+  earlier replies come from the cache and cost no quota.
+- **Rule, fixed by the human before the run.** 9 or more resolved: the model is the main limit. 6 to 8: unclear. 5 or fewer: the pipeline
+  is also a limit.
+
+## A3. The shell agent with 250 steps (human decision, 2026-12-31)
+
+Question: were 60 steps too few in A1? The last test of the agent.
+
+- **Agent.** As in A1: mini-SWE-agent v3.1.0, ornith9b, thinking off, the same sampling, context, prompts, limits per command, integrity
+  measures and patch collection. Only the step limit changes, from 60 to 250, also in the sentence of the prompt that names it. 40 minutes
+  per issue stay, so for slow issues the time becomes the limit.
+- **Issues.** 20 of the 40 P0/P1 issues: `random.Random(2027).sample(sorted(ids), 20)`, sorted first as in every other draw here. None of them is a
+  `for_d4` issue, so A1 did not use them:
+  django-11019, django-11999, django-12308, django-13230, django-13321, django-13768, django-14382, django-14667, django-15789,
+  django-15790, django-15819, django-16229, sympy-14817, sympy-16281, sympy-16503, sympy-17655, sympy-18057, sympy-18835,
+  sympy-21055, sympy-21171.
+- **Compared with** P0 (`results/p4-p0-fill0`), already graded: 3 of these 20 resolved.
+- **Rule, fixed by the human before the run.** The agent becomes the new direction only if it resolves at least 3 more than P0, so at least 6 of
+  20. Otherwise it is closed for good, with no further change of limits.
+- The P0 counts were looked at before the draw was written down: 3 with the ids sorted, 5 with the ids in file order. Sorted is the
+  convention of this repo (`build_dev.py`, `pick_dev15.py`, `compare_fill.py`).
+
+**Both reports** give the result per issue, time, failure types and the issues that only one side resolved. They also say that public SWE-bench
+issues, and their fixes, may be in the training data of either model. For A2 this matters most: a higher score of a newer, larger model can partly
+be memory.
+
+---
+
 ## Parked
 
 - Weighted code graph (idea 2). Return to it if `wrong_file` stays common after D1.

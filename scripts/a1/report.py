@@ -15,6 +15,7 @@ from pathlib import Path
 from statistics import mean, median
 
 from agent import oracle
+from scripts.a1.export_tasks import SIZES, issue_ids
 
 RUNS, OUT = Path("runs/a1"), Path("results/a1")
 
@@ -35,15 +36,14 @@ def show(run: str, iid: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
-    ap.add_argument("--set", choices=["for_d4", "all40"], default="for_d4")
+    ap.add_argument("--set", choices=list(SIZES), default="for_d4")
     ap.add_argument("--pipeline", default="d4-base-a", help="results/<name>/batch_results.json to compare with")
     ap.add_argument("--show", metavar="ID")
     args = ap.parse_args()
     if args.show:
         return show(args.run, args.show)
 
-    dev40 = json.loads(Path("data/dev40.json").read_text())
-    ids = dev40["for_d4"] if args.set == "for_d4" else dev40["ids"]
+    ids = issue_ids(args.set)
     pipe = {r["instance_id"]: r for r in json.loads(Path(f"results/{args.pipeline}/batch_results.json").read_text())}
     OUT.mkdir(parents=True, exist_ok=True)
     saved = OUT / f"{args.run}.json"
@@ -74,7 +74,7 @@ def main() -> None:
     n = len(ids)
     a, p = {r["instance_id"] for r in rows if r["resolved"]}, {i for i in ids if pipe[i]["resolved"]}
     limits = Counter(r["exit"] for r in rows)
-    out = [f"# A1: mini-SWE-agent with ornith9b against the pipeline, {n} issues", "",
+    out = [f"# mini-SWE-agent with ornith9b against the pipeline, {n} issues", "",
            f"Written by `scripts/a1/report.py`. Run `{args.run}`, thinking {rows[0]['thinking']}; pipeline run `{args.pipeline}`. One run each, "
            "graded officially.", "",
            "| | Agent | Pipeline |", "|---|---|---|",

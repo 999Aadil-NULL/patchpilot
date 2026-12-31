@@ -34,3 +34,11 @@ def test_limits_and_no_network():
     assert cfg["environment"]["interpreter"][:4] == ["timeout", "-k", "5", "60"]
     args = cfg["environment"]["run_args"]
     assert args[args.index("--network") + 1] == "none"
+
+
+def test_a3_draw_is_fixed_and_uses_no_reserved_issue():
+    ids = export_tasks.issue_ids("a3")
+    assert ids[:3] == ["django__django-13230", "sympy__sympy-14817", "django__django-12308"] and len(ids) == 20
+    dev40 = json.loads(Path("data/dev40.json").read_text())
+    assert set(ids) <= set(dev40["ids"]) and not set(ids) & set(dev40["for_d4"])
+    assert not set(ids) & set(json.loads(Path("data/eval20.json").read_text())["ids"])
