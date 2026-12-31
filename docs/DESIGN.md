@@ -749,6 +749,8 @@ Question: were 60 steps too few in A1? The last test of the agent.
 - The P0 counts were looked at before the draw was written down: 3 with the ids sorted, 5 with the ids in file order. Sorted is the
   convention of this repo (`build_dev.py`, `pick_dev15.py`, `compare_fill.py`).
 
+**Result (2026-12-31): 8 of 20 against 3 of 20.** By the rule the agent becomes the new direction. See `results/a1/a3-notes.md`.
+
 **Both reports** give the result per issue, time, failure types and the issues that only one side resolved. They also say that public SWE-bench
 issues, and their fixes, may be in the training data of either model. For A2 this matters most: a higher score of a newer, larger model can partly
 be memory.

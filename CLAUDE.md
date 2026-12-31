@@ -128,7 +128,7 @@ and the thinking mode in `run_config`.
 | D4 patch in steps (GATE) | done, at GATE; `steps` stays off, no final check | `git log --grep "^D4:"` | Step 1: a change of `got` is not used as a signal. Step 2: practice runs on the 15 `for_d4` issues, no evidence. Officially resolved: current pipeline 5/15, `steps` 3/15, with `flip` 3/15, with `flip` and trail 3/15. Wrong patches our tests accepted: 2, 9, 8, 10. See `results/d4/notes.md` |
 | A1 shell agent instead of the pipeline (GATE) | done, at GATE; agent not better | `git log --grep "^A1:"` | mini-SWE-agent v3.1.0 with ornith9b, thinking off, outside the pipeline (`scripts/a1/`). The 15 `for_d4` issues, one run, officially resolved: agent 3/15, pipeline 5/15. The rule needed 6 to go on. 10 of 15 reached the limit of 60 steps, none the 40 minutes. See `results/a1/notes.md` |
 | A2 the pipeline with `gemini-helium` (GATE) | blocked: Google rejects the stored API key | `git log --grep "^A2:"` | Is the model the limit? The 15 `for_d4` issues, setting A. 9 or more: the model is the main limit; 6 to 8 unclear; 5 or fewer: the pipeline is also a limit |
-| A3 the shell agent with 250 steps (GATE) | running | `git log --grep "^A3:"` | 20 of the 40 P0/P1 issues against P0 (3/20). New direction only with at least 6, otherwise closed for good |
+| A3 the shell agent with 250 steps (GATE) | done, at GATE; agent is the new direction | `git log --grep "^A3:"` | 20 of the 40 P0/P1 issues, one run, officially resolved: agent 8/20, P0 3/20; only the agent 5, only P0 none. The rule needed 6. 19 minutes per issue; 8 runs reached a limit and gave 1 resolved issue. See `results/a1/a3-notes.md` |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
 
@@ -364,3 +364,8 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - Human decision, 2026-12-31: A1 is accepted, at 60 steps the agent is not better. A2 and A3 are the last two diagnostic experiments; specs and
   rules are in `docs/DESIGN.md`, committed before any run.
 - A2, 2026-12-31: Google answers 401 "API key not valid" to the key in `.env`, also on the free call that lists the models. It needs a new key.
+- A3 result: 8/20 against 3/20 for P0, so by the fixed rule the shell agent is the new direction. 7 of the 12 patches it submitted itself are
+  right, against 1 of the 8 runs that reached a limit. The correct code first appeared after step 60 on 3 of the 8 resolved issues.
+- A3 caveats: one run per issue; P0 resolved 6 of the 20 issues that were not drawn, so the draw was hard for P0; on django-11999 the agent quoted
+  the official fix from memory. The 20 issues have now been read closely.
+- A3: long runs go in circles (75 and 81 exact repeats on sympy-18835 and django-14667). A stop for repeated commands is not built or tested.
