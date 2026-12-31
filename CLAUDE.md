@@ -125,7 +125,7 @@ and the thinking mode in `run_config`.
 | D2b flipped reproduction, last version (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2b:"` | 15 new dev issues (`data/dev15b.json`), one run. `flip`: 3 STRONG (2 good), 5 WEAK (1 good), 7 NONE. `v1`: 13 accepted, 2 good. Needed 4 good STRONG, so `flip` stays off and D1 is next. See `results/d2b/` |
 | D3 trace walk, offline test (GATE) | done, at GATE; walk not accepted | `git log --grep "^D3:"` | 25 STRONG or WEAK `flip` scripts (8 from D2b, 17 new), one run, no patches. Right function in the top 5: retrieval 16, walk alone 11, retrieval with the walk 17, control with the most-called functions 17. Needed 19 and better than the control. Nothing in the pipeline changed. See `results/d3/notes.md` |
 | P0 against P1, prompt size on patches (GATE) | done, at GATE; back to `HARNESS_FILL=0` | `git log --grep "^P0P1:"` | 40 dev issues (`data/dev40.json`), full pipeline, ornith9b, one run each. Officially resolved: P0 (`0`) 9/40, P1 (`merge`) 6/40; only P0 5, only P1 2. Wrong patches our tests accepted: 11 and 18. The rule needed P1 to resolve at least as many. See `results/p0p1/notes.md` |
-| D4 patch in steps | in progress | `git log --grep "^D4:"` | Step 1: a change of `got` is not used as a signal. Step 2: spec revised, building |
+| D4 patch in steps (GATE) | done, at GATE; `steps` stays off, no final check | `git log --grep "^D4:"` | Step 1: a change of `got` is not used as a signal. Step 2: practice runs on the 15 `for_d4` issues, no evidence. Officially resolved: current pipeline 5/15, `steps` 3/15, with `flip` 3/15, with `flip` and trail 3/15. Wrong patches our tests accepted: 2, 9, 8, 10. See `results/d4/notes.md` |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
 
@@ -342,3 +342,9 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - D4, step 1 (`results/d4/signal.md`): "did `got` change" is not used as a signal. Rule, fixed before the run: gold patches change `got`
   in at least 9 of 10 scripts, and at least a third of the wrong patches leave it unchanged. Result on 33 saved STRONG and WEAK scripts
   of the 40 P0/P1 issues: 24 of 33 and 17 of 42. STRONG scripts alone: 9 of 11 and 11 of 16, so they miss it too.
+- D4, step 2 (`results/d4/notes.md`): `steps` got rid of edits that do not apply (2 to 0), but wrong fixes rose from 4 to 8 or 9 of 15 and our
+  tests accepted most of the wrong patches. No gain seen on practice issues, so there is no final check (human decision, 2026-12-31) and
+  `HARNESS_PATCH` stays `v1`. The code stays behind its flag.
+- D4: one round of prompt and code fixes was made after the first practice run of B (`results/d4-p1-b/`, commit 7008cf5). B, C and D in the
+  table all ran on commit d3e3eb5. `plan_failed` and the limit of 12 calls ran only in unit tests.
+- The 15 `for_d4` issues have now been read closely.

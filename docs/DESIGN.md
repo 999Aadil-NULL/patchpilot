@@ -642,6 +642,9 @@ other issues, with a rule fixed before it. Never use `eval20` here.
 
 Not tested here: `text` against `tool` edits, which the first version of this section planned.
 
+**Result (2026-12-31), practice numbers:** A 5/15, B 3/15, C 3/15, D 3/15 officially resolved. `steps` stays off and gets no final check
+(human decision). See `results/d4/notes.md`.
+
 ---
 
 ## D5. Before/after check (`HARNESS_BEHAVIOR=1`, needs an `# INPUT` line)
