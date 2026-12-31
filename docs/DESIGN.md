@@ -565,30 +565,80 @@ No patches and no change to the live pipeline. Code: `agent/localize/record.py`,
 
 ## D4. Patch in steps (`HARNESS_PATCH=steps`)
 
+Revised by the human on 2026-12-31, after the P0/P1 result. Changed against the first version: scripts never judge a patch,
+WRITE returns a whole function, and WRITE no longer sees the retrieved code or the plan.
+
+Needs `HARNESS_SAMPLES=1` and `HARNESS_EDIT_FORMAT=text`; code refuses other combinations. New runs also use `HARNESS_FILL=0`
+and `HARNESS_SCRIPT_VETO=0`.
+
 | State | Sees | Returns | Code checks |
 |---|---|---|---|
-| DIAGNOSE | issue, retrieved code, value trail | JSON: `cause`, `file`, `symbol`, `reason`, `need` (up to 3 names) | file and symbol exist |
-| LOOK UP | no model call | code for each name in `need` | names exist; at most 3,000 tokens |
-| WRITE | issue, diagnosis, the named function in full, looked-up code, script | SEARCH/REPLACE edits | applies, compiles, touches the diagnosed symbol |
-| RUN | no model call | nothing | STRONG script passes, no newly failing tests |
+| DIAGNOSE | the normal patch prompt (issue, plan, retrieved code, script as an unverified hint), the value trail, earlier rounds | JSON: `cause`, `file`, `symbol`, `reason`, `need` (up to 3 names) | valid JSON, the file exists and is no test, the symbol is in it |
+| LOOK UP | no model call | code for each name in `need`, the overridden parent method, up to 3 callers | at most 3,000 tokens |
+| WRITE | only the issue, the diagnosis, the named function in full, the looked-up code, the script as an unverified hint, the value trail | the whole new function, or text edits | see "Edit format" |
+| RUN | no model call | nothing | the patch makes no related existing test newly fail, as in `v1` |
 
-- LOOK UP also adds, without being asked: the parent method that `symbol` overrides, and up to 3
-  callers. Match by name, and prefer functions that ran in the trace.
-- If a check fails, redo only that state, once, with the reason.
-- A diagnosis off the traced path is allowed. Emit `diagnosis_off_path`; do not reject it.
-- An edit that does not touch the diagnosed symbol gets one retry. If it still does not, keep the
-  edit and emit `edit_off_diagnosis`.
-- If RUN fails, go back to DIAGNOSE with the earlier diagnoses and the failure output, and ask for a
-  different cause or a corrected one. At most 3 rounds.
-- Limit: 12 model calls per issue in this stage.
+- **Rounds.** If RUN fails, or a state fails twice, go back to DIAGNOSE with the earlier diagnoses, the patches and the failure
+  output, and ask for a different or a corrected cause. At most 3 rounds (`MAX_ATTEMPTS`, never more than 3).
+- **Redo.** If a check of DIAGNOSE or WRITE fails, redo only that state, once, with the reason.
+- **Limit.** 12 model calls per issue in these states, counted by code. 3 rounds with every redo use exactly 12.
+- **RUN is unchanged.** Same related tests, same comparison, same acceptance as with `HARNESS_PATCH=v1`. In particular, with
+  `v1` scripts a patch without any related test file is not accepted. REFLECT is not called; DIAGNOSE does its job.
+- **"Did `got` change" is not used.** It missed its rule in step 1 (`results/d4/signal.md`), so nothing goes back to
+  DIAGNOSE because of it.
 
-**New stages:** add `tracing`, `diagnosing` and `writing` to the allowed `RunState.status` values and to
-the dashboard. The dashboard must show a status it does not know as plain text, not fail. (D3 adds the
-first one.) With `steps` on, REFLECT is not called; DIAGNOSE does its job.
+**Edit format**
+- `symbol` names a function or method: the model returns its whole new version in one code block and code swaps it in.
+  Decorators that the reply leaves out are kept. Code corrects the indentation.
+- `symbol` is empty or names a class, so the fix belongs outside a function: WRITE sees the class or the module-level
+  code and returns the current text edits (SEARCH/REPLACE).
+- Text edits also when the function is too long to be written again (over 5,000 tokens) or when its name has more than one
+  definition in the same place (property and setter).
+- Checks for a function: one code block with exactly that function, no placeholder such as `# ... rest unchanged`, it
+  compiles in the container, it differs from the current code, and it is not the patch of an earlier round.
+- Checks for text edits: they apply and compile, and they touch the diagnosed class or file. If they still miss it after the redo,
+  keep them and emit `edit_off_diagnosis`.
+- Known limit: one function per round. A fix that needs two functions or a new import at the top of the file can only be made
+  with text edits, or with an import inside the function.
 
-**Test on the 15 issues from D2:** labels for `v1` and `steps`, model calls and wall time per issue. Also compare `text`
-and `tool` edits (`HARNESS_EDIT_FORMAT`) on dev issues by graded patches, because S3 was skipped and S1b compared only
-whether edits applied. Fix the decision rule before the runs.
+**LOOK UP**
+- A name in `need` is searched in the candidate files first, then in the whole repo without tests. Names that are not found are
+  reported as an event.
+- Parent method: the nearest base class that defines the same method, found by class name.
+- Callers are matched by name, functions that ran in the trace first, then the same file, then candidate files. Skip them for
+  names with two leading underscores and for names called from more than 20 functions: such matches are mostly unrelated.
+- Order when the budget is short: `need`, parent method, callers.
+
+**Value trail** (`HARNESS_TRACE=1`, needs `HARNESS_PATCH=steps` and `HARNESS_REPRO=flip`)
+- After REPRODUCE, if there is a STRONG or WEAK script: record it, walk it (D3), and show the trail to DIAGNOSE and WRITE,
+  labelled as a hint. The ranking stays as it is (D3 was not accepted).
+- Steps in `__hash__` and texts with a memory address are not readable and are left out. If nothing but `None` is left, the trail
+  is skipped, with an event.
+- A diagnosis that is not among the functions that ran is allowed. Emit `diagnosis_off_path`.
+- If recording fails or takes too long, go on without a trail.
+
+**PLAN.** With `steps`, if PLAN's JSON is still invalid after the repair call, go on without a plan: prompts leave the plan
+out, and retrieval uses the issue title and the names in the issue. Emit `plan_failed`. With `HARNESS_PATCH=v1` the
+issue still ends there, so that all flags off stays the old pipeline.
+
+**Status values:** `tracing`, `diagnosing` and `writing` are added to `RunState.status` and the dashboard. The dashboard shows a status
+it does not know as plain text.
+
+**Development, on the 15 `for_d4` issues of `data/dev40.json` only.** ornith9b, one run per issue and setting:
+
+| Run | Patch | Script | Trail |
+|---|---|---|---|
+| A, the current pipeline | `v1` | `v1` | no |
+| B | `steps` | `v1` | no |
+| C | `steps` | `flip` | no |
+| D | `steps` | `flip` | `HARNESS_TRACE=1` |
+
+A against B shows what the steps change. C against D shows what the trail changes, because a trail needs a `flip` script. Without
+a readable trail D is the same as C. Report resolved, labels, model calls and time. **These are practice numbers:** prompts and code may
+change because of these issues, so they are no evidence. Then freeze, commit and stop. The final check comes later, on
+other issues, with a rule fixed before it. Never use `eval20` here.
+
+Not tested here: `text` against `tool` edits, which the first version of this section planned.
 
 ---
 
