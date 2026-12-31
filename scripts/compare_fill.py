@@ -54,6 +54,19 @@ def original_times() -> dict[str, float]:
     return out
 
 
+def why_rejected(a, failing: list[str]) -> str:
+    """Why our checks did not accept an attempt."""
+    if a is None:
+        return "no attempt was graded"
+    if a.apply_errors:
+        return "one of its edits did not apply, so no test ran"
+    if a.regression is None:
+        return "no related test file was found, so no test ran"
+    if a.regression.passed:
+        return "accepted"
+    return f"{len(failing)} newly failing: {', '.join(failing[:5])}" if failing else "the tests failed"
+
+
 def details(row: dict, times: dict[str, float]) -> dict:
     """What the report needs besides the label."""
     run = RUNS_DIR / row["run_id"]
@@ -64,12 +77,13 @@ def details(row: dict, times: dict[str, float]) -> dict:
     cached = [e for e in calls if e.get("cached")]
     graded_n = next((e["attempt"] for e in evs if e["stage"] == "oracle" and e["type"] == "start"), None)
     graded = next((a for a in s.attempts if a.n == graded_n), None) if s else None
+    failing = next((e.get("new_failures") or [] for e in evs if e.get("check") == "regression" and e.get("attempt") == graded_n), [])
     return {"wall_s": row["duration_s"] + sum(times.get(e.get("cache_key", ""), 0) for e in cached),
             "cached": len(cached), "unknown": sum(e.get("cache_key", "") not in times for e in cached),
             "model_s": sum(e.get("model_s") or times.get(e.get("cache_key", ""), 0) for e in calls),
             "filled": any(e.get("message") == "prompt_filled" for e in evs),
             "plan_error": (s.failure_reason if s else row["failure_reason"]) if s is None or s.plan is None else "",
-            "new_failures": list(graded.new_failures) if graded else [],
+            "why": why_rejected(graded, failing), "by_tests": bool(graded and graded.regression and not graded.regression.passed),
             "flags": row["run_config"]}
 
 
@@ -97,10 +111,8 @@ def report(got: dict[str, list[dict]], more: dict[str, dict[str, dict]], total: 
         accepted = len(wrong) + len(solved[t]) - len(good)
         out += [f"## {names[t]}", "", f"- Patches our tests accepted: {accepted}, of which wrong: {len(wrong)}"
                 f"{' (' + ', '.join(wrong) + ')' if wrong else ''}",
-                f"- Correct patches our tests rejected: {len(good)}"]
-        for i in good:
-            failing = more[t][i]["new_failures"]
-            out.append(f"  - {i}: {len(failing)} newly failing: {', '.join(failing[:5]) or 'none recorded'}")
+                f"- Correct patches we did not accept: {len(good)}, of which our tests rejected {sum(more[t][i]['by_tests'] for i in good)}"]
+        out += [f"  - {i}: {more[t][i]['why']}" for i in good]
         plan = [i for i in ids if more[t][i]["plan_error"]]
         out.append(f"- Stopped at PLAN: {len(plan)}")
         out += [f"  - {i}: `{' '.join(more[t][i]['plan_error'].split())}`" for i in plan]

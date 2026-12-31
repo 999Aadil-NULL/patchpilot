@@ -124,7 +124,7 @@ and the thinking mode in `run_config`.
 | D2 flipped reproduction (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2:"` | 15 dev issues (`data/dev15.json`), ornith9b. `v1`: 9 accepted scripts, 0 good. `flip`: 0 STRONG, 3 WEAK (1 good), 12 NONE. The rule needed more good scripts than `v1`, so `flip` fails it and stays off. See `results/d2/` |
 | D2b flipped reproduction, last version (GATE) | done, at GATE; `flip` not accepted | `git log --grep "^D2b:"` | 15 new dev issues (`data/dev15b.json`), one run. `flip`: 3 STRONG (2 good), 5 WEAK (1 good), 7 NONE. `v1`: 13 accepted, 2 good. Needed 4 good STRONG, so `flip` stays off and D1 is next. See `results/d2b/` |
 | D3 trace walk, offline test (GATE) | done, at GATE; walk not accepted | `git log --grep "^D3:"` | 25 STRONG or WEAK `flip` scripts (8 from D2b, 17 new), one run, no patches. Right function in the top 5: retrieval 16, walk alone 11, retrieval with the walk 17, control with the most-called functions 17. Needed 19 and better than the control. Nothing in the pipeline changed. See `results/d3/notes.md` |
-| P0 against P1, prompt size on patches (GATE) | running | `git log --grep "^P0P1:"` | 40 dev issues (`data/dev40.json`), full pipeline, `HARNESS_FILL` 0 against `merge`. Rule and design in `docs/DESIGN.md` |
+| P0 against P1, prompt size on patches (GATE) | done, at GATE; back to `HARNESS_FILL=0` | `git log --grep "^P0P1:"` | 40 dev issues (`data/dev40.json`), full pipeline, ornith9b, one run each. Officially resolved: P0 (`0`) 9/40, P1 (`merge`) 6/40; only P0 5, only P1 2. Wrong patches our tests accepted: 11 and 18. The rule needed P1 to resolve at least as many. See `results/p0p1/notes.md` |
 | D4 patch in steps | todo | | |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
@@ -328,3 +328,13 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
   `merge` if P1 resolves at least as many issues as P0, otherwise go back to `0`.
 - The embedding model now also lies in `~/.cache/fastembed`. `run_fill_pairs.sh` uses that copy offline and stops if it is missing.
   Before, the model lay only in `/tmp`, and the code silently takes another model if a download fails.
+- P0 against P1 result: 9/40 against 6/40, so new runs use `HARNESS_FILL=0` again. This replaces the D1b choice; the code default was
+  always `0`. The difference is small (5 against 2 issues), so it shows no gain, not that `merge` is worse.
+- `merge` halved the issues with missing code (6 to 3), but wrong fixes rose from 16 to 23. Visible lines did not predict
+  correct patches.
+- With scripts as hints only, our tests accepted 11 wrong patches of 16 (P0) and 18 of 22 (P1). A patch without any related test
+  file counts as failed (`_attempt_ok`), which lost the correct patch of django-14672 in both runs.
+- Our tests rejected one correct patch in each run (django-11815, django-15851). Both failing tests expect the old behaviour, and the
+  official fix changes them.
+- PLAN of django-15320 fails on invalid JSON every time, because the bad reply is cached: `Expecting ',' delimiter: line 3 column 170`.
+  Not fixed.

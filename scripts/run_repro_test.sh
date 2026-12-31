@@ -24,7 +24,7 @@ flock -n 9 || { echo "already running" >&2; exit 1; }
 if pgrep -x llama-server > /dev/null; then log "STOP: another llama-server is running"; exit 1; fi
 
 export HARNESS_LINT=1 HARNESS_FOCUS=0 HARNESS_SAMPLES=1 HARNESS_SBFL=0 HARNESS_EDIT_FORMAT=text MAX_ATTEMPTS=3
-export HARNESS_SCRIPT_VETO=0 HARNESS_RETRIEVAL=v1 HARNESS_FILL=${HARNESS_FILL:-merge}      # merge since D1b
+export HARNESS_SCRIPT_VETO=0 HARNESS_RETRIEVAL=v1 HARNESS_FILL=${HARNESS_FILL:-0}      # D3 used merge; 0 again since P0P1
 export LLM_THINKING=off LLM_THINKING_JSON="" LLM_THINKING_PATCH="" LLM_THINK_TOKENS=6144 LLM_TIMEOUT_S=900 LLM_CACHE=1
 export LLM_CONTEXT=49152 LLAMA_CTX=49152 LLM_SAMPLING='{"ornith9b": {"temperature": 0.6, "top_p": 0.95, "top_k": 20}}'
 for r in PLANNER CODER; do

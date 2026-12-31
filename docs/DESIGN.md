@@ -268,6 +268,9 @@ For information only: v1 alone filled to 12,000 tokens, which shows how much of 
 
 ### P0 against P1: does the larger prompt lead to more correct patches? (human decision, 2026-12-30)
 
+**Result:** P0 resolved 9 of 40, P1 6 of 40, so new runs use `HARNESS_FILL=0`. This replaces the choice of D1b. See
+`results/p0p1/notes.md`.
+
 D1b only measured which lines the prompt shows. This test measures patches. Two full pipeline runs with ornith9b and
 `HARNESS_SCRIPT_VETO=0`, everything else as in B2: **P0** with `HARNESS_FILL=0`, **P1** with `HARNESS_FILL=merge`.
 
