@@ -64,7 +64,7 @@ def fence(code):
     ("area", "area", "function"), ("area()", "area", "function"), ("Box.size", "Box.size", "function"),
     ("pkg.mod.Box.size", "Box.size", "function"), ("pkg/mod.py::Box.size", "Box.size", "function"),
     ("helper", "Box.helper", "function"), ("Box", "Box", "class"), ("Box.name", "Box.name", "several"),
-    ("", "", "module"), ("<module>", "", "module"), ("pkg.mod.area", "area", "function")])
+    ("LIMIT", "", "module"), ("Box.colour", "Box", "class"), ("", "", "module"), ("<module>", "", "module"), ("pkg.mod.area", "area", "function")])
 def test_resolve(said, symbol, kind):
     t = steps.resolve(MOD, "pkg/mod.py", said)
     assert (t.symbol, t.kind) == (symbol, kind)
@@ -108,6 +108,16 @@ def test_swap_keeps_decorators_that_the_reply_leaves_out():
     assert "@staticmethod" not in changed and "    @classmethod\n    def helper(cls, x):\n        return x\n" in changed
 
 
+def test_of_several_versions_the_last_new_one_counts():
+    old, wrong, new = (fence(SIZE.code.replace("return 1", x)) for x in ("return 1", "return 5", "return 7"))
+    for reply in (old + new, new + old, wrong + "Wait, no." + new):
+        assert swapped(reply) == MOD.replace("return 1", "return 7")
+
+
+def test_remarks():
+    assert steps.remarks("First.\n\n```python\nx = 1\n```\n\nIt is in `other` really.\n```python\ny") == "First.\nIt is in `other` really."
+
+
 def test_swap_records_the_change_as_an_edit():
     new, edit = steps.swap(MOD, SIZE, fence(SIZE.code.replace("return 1", "return 7")))
     assert MOD.count(edit.search) == 1 and MOD.replace(edit.search, edit.replace) == new
@@ -117,13 +127,12 @@ def test_swap_records_the_change_as_an_edit():
     ("no code at all", "no complete ```python block"),
     ("```python\ndef size(self):\n    return 1", "no complete ```python block"),
     (fence("def other(self):\n    return 1"), "no complete ```python block"),
-    (fence("def size(self):\n    return 1") + "\n" + fence("def size(self):\n    return 2"), "More than one code block"),
     (fence("def size(self):\n    return (1"), "does not compile"),
     (fence("import re\n\ndef size(self):\n    return 1"), "only `size`"),
     (fence("def size(self):\n    # ... rest unchanged\n    return 1"), "leaves code out"),
     (fence("def size(self):\n    ...\n    return 1"), "leaves code out"),
-    (fence(SIZE.code), "does the same as the current code"),
-    (fence(SIZE.code.replace("        if self", "        # a comment\n        if self")), "does the same")])
+    (fence(SIZE.code), "is the same as the current code"),
+    (fence(SIZE.code.replace("        if self", "        # a comment\n        if self")), "is the same")])
 def test_swap_refuses(reply, says):
     with pytest.raises(steps.Problem, match=says):
         swapped(reply)
@@ -153,7 +162,7 @@ def repo(tmp_path):
     return tmp_path
 
 
-def look(repo, target, need=(), files=("pkg/other.py",), ran=frozenset()):
+def look(repo, target, need=(), files=("pkg/other.py", "pkg/mod.py"), ran=frozenset()):
     got, missing = steps.look_up(repo, build_repomap(repo), target, list(need), list(files), ran)
     return [f"{c.file_path}:{c.symbol}" for c in got], missing
 
@@ -162,8 +171,9 @@ def test_look_up_needs_parent_and_callers(repo):
     crate = steps.resolve((repo / "pkg/other.py").read_text(), "pkg/other.py", "Crate.size")
     got, missing = look(repo, crate, ["area", "LIMIT", "Box.helper", "too many"])
     assert got[:4] == ["pkg/mod.py:area", "pkg/mod.py:LIMIT", "pkg/mod.py:Box.helper", "pkg/mod.py:Box.size"]
-    assert got[4:] == ["pkg/other.py:pack", "pkg/other.py:weigh", "pkg/far.py:last"] and missing == []
+    assert got[4:] == ["pkg/other.py:pack", "pkg/other.py:weigh", "pkg/mod.py:use"] and missing == []
     assert look(repo, crate, ["nowhere", "a b"])[1] == ["nowhere", "a b"]
+    assert look(repo, crate, ["pkg.mod.area", "Crate.size", "size"])[0][0] == "pkg/mod.py:area"
 
 
 def test_callers_that_ran_come_first(repo):
@@ -315,6 +325,20 @@ def test_write_is_redone_once(run):
     assert o.accepted and "does not compile" in o.seen[2][-1]["content"] and "BROKEN" not in o.final.diff
     o = run([diagnosis(), "nothing", "nothing", diagnosis(), FIXED])
     assert o.accepted and o.final.n == 2 and o.state.attempts[0].diff == ""
+
+
+def test_an_empty_reply_is_asked_again(run, monkeypatch):
+    o = run(["", diagnosis(), "", FIXED])
+    assert o.accepted and len(o.seen) == 4 and o.seen[0] == o.seen[1] and o.seen[2] == o.seen[3]
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: (_ for _ in ()).throw(llm.EmptyReply("x")))
+    o._step_calls = 0
+    assert o._ask_step("coder", [], 0.2) == "" and o._step_calls == 1
+
+
+def test_diagnose_hears_what_write_said(run):
+    o = run([diagnosis(), "The bug is in `use`.", "Still in `use`.", diagnosis("use"),
+             fence("def use(box):\n    return box.size()")])
+    assert o.accepted and "Still in `use`." in o.seen[3][-1]["content"] and o.final.write_note == ""
 
 
 def test_the_same_patch_is_not_tested_twice(run):

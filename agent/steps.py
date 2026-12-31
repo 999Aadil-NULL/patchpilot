@@ -78,11 +78,12 @@ def _parse(source: str) -> ast.Module | None:
         return None
 
 
-def _outline(source: str, tree: ast.AST, start: int, end: int, keep_classes: bool) -> str:
+def _outline(source: str, tree: ast.AST, start: int, end: int, keep_classes: bool,
+             limit: float = FUNCTION_CHARS) -> str:
     """Lines start..end, with the bodies of functions (and of classes) left out if the whole is too long."""
     lines = source.split("\n")
     text = "\n".join(lines[start - 1:end])
-    if len(text) > FUNCTION_CHARS:
+    if len(text) > limit:
         skip = DEFS if keep_classes else (*DEFS, ast.ClassDef)
         hidden: set[int] = set()
         for _, node in definitions(tree):
@@ -97,6 +98,14 @@ def _outline(source: str, tree: ast.AST, start: int, end: int, keep_classes: boo
             gap = no in hidden
         text = "\n".join(out)
     return text if len(text) <= SHOWN_CHARS else text[:SHOWN_CHARS].rsplit("\n", 1)[0] + "\n# [the rest is not shown]"
+
+
+def _assigned(tree: ast.Module, name: str) -> str | None:
+    """Where a constant is set: "" for module level, a class name, or None if nowhere or in several places."""
+    places = [("", tree), *((q, n) for q, n in definitions(tree) if isinstance(n, ast.ClassDef))]
+    found = [q for q, n in places for s in n.body if isinstance(s, (ast.Assign, ast.AnnAssign))
+             and any(getattr(t, "id", "") == name for t in getattr(s, "targets", None) or [s.target])]
+    return found[0] if len(set(found)) == 1 else None
 
 
 def clean_path(path: str) -> str:
@@ -118,6 +127,8 @@ def resolve(source: str, path: str, symbol: str) -> Target:
     found: list[tuple[str, ast.AST]] = []
     for want in (symbol, ".".join(parts[first:])):
         found = found or [d for d in defs if d[0] == want] or [d for d in defs if d[0].endswith("." + want)]
+    if not found and (place := _assigned(tree, parts[-1])) is not None:      # a constant or class attribute
+        return resolve(source, path, place)
     if not found:
         names = [name for name, _ in defs]
         close = [n for n in names if n.rpartition(".")[2] == parts[-1]] + difflib.get_close_matches(symbol, names, 8, 0.5)
@@ -175,9 +186,8 @@ def new_function(reply: str, target: Target) -> str:
     blocks = [b for b in _BLOCK_RE.findall(reply) if has_def.search(b)]
     if not blocks:
         raise Problem(f"There is no complete ```python block with `def {target.leaf}` in your reply. {again}")
-    if len(blocks) > 1:
-        raise Problem(f"More than one code block defines `{target.leaf}`. {again}")
-    code = _dedent(blocks[0])
+    now = re.sub(r"\s", "", target.code)     # models show the current version too, or correct themselves: the last word counts
+    code = _dedent(([b for b in blocks if re.sub(r"\s", "", b) != now] or blocks)[-1])
     try:
         tree = ast.parse(code)
     except (SyntaxError, ValueError) as e:
@@ -209,11 +219,17 @@ def new_function(reply: str, target: Target) -> str:
     return "\n".join(out)
 
 
+def remarks(reply: str) -> str:
+    """What a WRITE reply says outside its code blocks."""
+    return re.sub(r"\s*\n\s*\n\s*", "\n", re.sub(r"^[ \t]*```.*?(^[ \t]*```|\Z)", "", reply, flags=re.S | re.M)).strip()[:1200]
+
+
 def swap(source: str, target: Target, reply: str) -> tuple[str, EditBlock]:
     """(new text of the file, the change as an edit block for the record)."""
     new = new_function(reply, target)
     if new == target.code or ast.dump(ast.parse(_dedent(new))) == ast.dump(ast.parse(_dedent(target.code))):
-        raise Problem(f"Your version of `{target.leaf}` does the same as the current code. Change what causes the bug.")
+        raise Problem(f"Your version of `{target.leaf}` is the same as the current code. It must hold the "
+                      "change that the diagnosis asks for.")
     lines = source.split("\n")
     lines[target.start - 1:target.end] = new.split("\n")
     return "\n".join(lines), EditBlock(file_path=target.path, search=target.code + "\n", replace=new + "\n")
@@ -276,11 +292,29 @@ def _needed(repo_dir: Path, repomap: dict, name: str, files: list[str]) -> list[
     name = re.sub(r"\(.*\)$", "", name.strip().strip("`'\"")).split("::")[-1].strip()
     if not name or not re.fullmatch(r"[\w.]+", name):
         return []
+    parts = name.split(".")
+    if len(parts) > 1:                   # a.module.name -> name; Class.method stays
+        name = ".".join(parts[next((i for i, p in enumerate(parts) if p.lstrip("_")[:1].isupper()), len(parts) - 1):])
+    if "." not in name:                  # a function or class of a module before a method that has the same name
+        top = [f for f, _ in _grep(repo_dir, rf"^(async def|def|class) {re.escape(name)}\b")]
+        top = [f for f in files if f in top] or list(dict.fromkeys(top))
+        source = _read(repo_dir, top[0]) if top else ""
+        tree = _parse(source) if top else None
+        node = next((n for n in tree.body if getattr(n, "name", "") == name), None) if tree else None
+        if node:
+            if isinstance(node, ast.ClassDef):
+                code = _outline(source, tree, first_line(node), node.end_lineno, True, PIECE_CHARS)
+                return [CodeChunk(file_path=top[0], symbol=name, kind="class", start_line=first_line(node),
+                                  end_line=node.end_lineno, code=code[:int(PIECE_CHARS)])]
+            return [_piece(top[0], name, "function", source, first_line(node), node.end_lineno)]
+        constant = _constant(repo_dir, name, files)
+        if constant:
+            return [constant]
     found = find_symbol(repo_dir, repomap, name, files)
     if found:
         return [_piece(c.file_path, c.symbol, c.kind, _read(repo_dir, c.file_path), c.start_line, c.end_line)
                 for c in found[:1]]
-    constant = _constant(repo_dir, name.rpartition(".")[2], files)
+    constant = _constant(repo_dir, name.rpartition(".")[2], files) if "." in name else None
     return [constant] if constant else []
 
 
@@ -348,6 +382,8 @@ def callers(repo_dir: Path, target: Target, files: list[str], ran: set[tuple[str
             _, q, node = min(around, key=lambda x: x[0])
             if q.rpartition(".")[2] == name or (path, q) in found:       # itself, or another class's method of this name
                 continue
+            if "." in target.symbol and path != target.path and path not in order and (path, first_line(node)) not in ran:
+                continue                 # a method is called by many names: elsewhere it is mostly another one
             start = first_line(node)
             has_run = (path, start) in ran or (path, node.lineno) in ran
             rank = (not has_run, path != target.path, order.get(path, len(files)), path, start)
@@ -361,7 +397,7 @@ def look_up(repo_dir: Path, repomap: dict, target: Target, need: list[str], file
             ran: set[tuple[str, int]] = frozenset()) -> tuple[list[CodeChunk], list[str]]:
     """(code to show to WRITE, names that were not found)."""
     pieces, missing = [], []
-    for name in need[:MAX_NEED]:
+    for name in [n for n in need if n.strip("`() ").rpartition(".")[2] != target.leaf or not target.leaf][:MAX_NEED]:
         got = _needed(repo_dir, repomap, name, files)
         pieces += got
         if not got:

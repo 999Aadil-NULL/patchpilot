@@ -741,7 +741,10 @@ class Orchestrator:
         if self._step_calls >= steps.MAX_CALLS:
             raise steps.Problem(f"the limit of {steps.MAX_CALLS} model calls is used up")
         self._step_calls += 1
-        return llm.complete(role, messages, temperature=temperature, **kw)
+        try:
+            return llm.complete(role, messages, temperature=temperature, **kw)
+        except llm.EmptyReply:           # not cached, so the redo asks again
+            return ""
 
     def _script_text(self) -> str:
         base = self.state.repro_base.failure_summary if self.state.repro_base else ""
@@ -760,6 +763,8 @@ class Orchestrator:
             new = self._new_failures.get(a.n, [])
             if a.apply_errors:
                 lines.append("No usable patch: " + "\n".join(a.apply_errors)[:2000])
+                if a.write_note:
+                    lines.append(f"The engineer who should write it said (may be wrong):\n{a.write_note}")
             elif a.repro is not None and not a.repro.passed:
                 lines.append(f"The reproduction script still fails:\n```\n{a.repro.failure_summary[-2500:]}\n```")
             elif a.regression is None:
@@ -795,9 +800,12 @@ class Orchestrator:
                 break
             except (ValueError, steps.Problem) as e:   # ValidationError is a ValueError
                 reason = str(e)[:1500]
+                shown = [f"{c.symbol} in {c.file_path}" for c in self.state.context.chunks if c.kind != "module"]
+                if isinstance(e, steps.Problem) and shown:
+                    reason += f" Functions and classes whose code you saw: {', '.join(shown[:20])}."
                 self.ev("info", message="diagnosis_redo", attempt=att.n, try_n=i + 1, reason=reason)
                 messages = messages + [{"role": "assistant", "content": reply},
-                                       {"role": "user", "content": prompts.redo_json(reason)}]
+                                       {"role": "user", "content": prompts.redo_json(reason)}] if reply else messages
         if target is None:
             att.apply_errors = [f"DIAGNOSE: {reason}"]
         else:
@@ -849,12 +857,14 @@ class Orchestrator:
             att.edits, att.apply_errors = [], []
             try:
                 self._apply_step(att, target, source, reply, last=i == 1)
+                att.write_note = ""
                 break
             except steps.Problem as e:
                 att.apply_errors = [str(e)[:3000]]
                 self.ev("info", message="write_redo", attempt=att.n, try_n=i + 1, reason=att.apply_errors[0])
+                att.write_note = steps.remarks(reply)
                 messages = messages + [{"role": "assistant", "content": reply},
-                                       {"role": "user", "content": prompts.redo_write(att.apply_errors[0], whole)}]
+                                       {"role": "user", "content": prompts.redo_write(att.apply_errors[0], whole)}] if reply else messages
         att.diff = self.sb.diff()
         self.ev("result", attempt=att.n, edit_kind=att.edit_kind, n_edits=len(att.edits), apply_errors=att.apply_errors,
                 diff=att.diff)

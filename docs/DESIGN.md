@@ -596,7 +596,7 @@ and `HARNESS_SCRIPT_VETO=0`.
   code and returns the current text edits (SEARCH/REPLACE).
 - Text edits also when the function is too long to be written again (over 5,000 tokens) or when its name has more than one
   definition in the same place (property and setter).
-- Checks for a function: one code block with exactly that function, no placeholder such as `# ... rest unchanged`, it
+- Checks for a function: a code block with exactly that function (of several versions the last new one counts), no placeholder such as `# ... rest unchanged`, it
   compiles in the container, it differs from the current code, and it is not the patch of an earlier round.
 - Checks for text edits: they apply and compile, and they touch the diagnosed class or file. If they still miss it after the redo,
   keep them and emit `edit_off_diagnosis`.

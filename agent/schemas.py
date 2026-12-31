@@ -94,6 +94,7 @@ class Attempt(BaseModel):
     # D4, only filled with HARNESS_PATCH=steps
     diagnosis: Optional[Diagnosis] = None
     edit_kind: str = ""           # function (swapped whole) | text
+    write_note: str = ""          # what WRITE said next to its code, if no reply could be used
     looked_up: list[str] = []     # "path:symbol" of the code LOOK UP added
 
 

@@ -90,6 +90,10 @@ class InvalidJSON(LLMError):
     """complete_json got no valid JSON, not even after its repair call."""
 
 
+class EmptyReply(LLMError):
+    """The model answered with nothing."""
+
+
 class ContextBudgetError(LLMError):
     """The prompt leaves too little of LLM_CONTEXT for an answer."""
 
@@ -427,7 +431,7 @@ def _complete(role: Role, messages: list[dict], temperature: float, max_tokens: 
         if comp.empty:
             _emit_call(role, cfg.model, comp.tokens_in, comp.tokens_out, time.time() - t0, False,
                        error=f"empty response (finish_reason={comp.finish_reason})")
-            raise LLMError(f"{role} model {cfg.model} returned an empty response")
+            raise EmptyReply(f"{role} model {cfg.model} returned an empty response")
         if config.LLM_CACHE and comp.finish_reason != "length":
             _cache_put(key, comp, cfg.model)
 

@@ -315,7 +315,7 @@ _DIAGNOSE_TASK = '''Find the cause of the issue. Do not write the fix. Return ON
  "file": "path of the file to change",
  "symbol": "the ONE function to change, as function or Class.method",
  "reason": "why the fix belongs there and not in a caller or in something it calls, and what must be different after it",
- "need": ["up to 3 names of functions, classes or constants whose code is needed to write the fix"]
+ "need": ["up to 3 names of other functions, classes or constants of this repository whose code is needed to write the fix"]
 }
 - Follow the wrong behaviour from the issue through the code above to the line that causes it, before you choose.
 - Only the function in "symbol" will be changed. If the fix belongs outside a function (a class attribute, a constant, a new \
@@ -344,10 +344,13 @@ def redo_json(reason: str) -> str:
 
 
 WRITE_SYSTEM = _PATCH_ROLE + (
-    "You get a diagnosis and the one function to change. Return ONLY the whole new version of that function in one ```python "
-    "block: every line of it, also the unchanged ones, with the same name. Nothing else goes in the block: put new imports "
-    "and helper functions inside the function. You may write a brief analysis before the block. You cannot run code or "
-    "call tools."
+    "You get a diagnosis and the one function to change. Answer in this order:\n"
+    "1. CHANGES: only the lines that change, each as the current line and what replaces it, or the new lines and where they "
+    "go.\n"
+    "2. The whole new version of the function in one ```python block, with these changes in it: every line, also the "
+    "unchanged ones, with the same name. Nothing else goes in the block: put new imports and helper functions inside the "
+    "function. Do not show the current version.\n"
+    "You cannot run code or call tools."
 )
 
 
@@ -357,7 +360,7 @@ def write_user(issue: Issue, diagnosis, target, looked_up: str, script: str, tra
     what = {"function": f"The function to change: `{target.symbol}`", "module": "The code to change (module level)",
             "class": f"The class to change: `{target.symbol}`"}.get(target.kind, f"The code to change: `{target.symbol}`")
     lookup = f"## Related code (for reading, do not change it)\n{looked_up}\n\n" if looked_up else ""
-    end = (f"Write the whole new version of `{target.symbol}` now." if whole else
+    end = (f"Write CHANGES and then the whole new version of `{target.symbol}` with these changes in it." if whole else
            f"Write the fix now as edit blocks for {target.path}.")
     return (f"{_issue_block(issue)}\n\n## Diagnosis\nCause: {diagnosis.cause}\nWhy here: {diagnosis.reason}\n\n"
             f"## {what}\n{target.path}\n```python\n{target.code}\n```\n\n{lookup}{script}{trail_block(trail)}{end}")
@@ -365,7 +368,7 @@ def write_user(issue: Issue, diagnosis, target, looked_up: str, script: str, tra
 
 def redo_write(reason: str, whole: bool) -> str:
     return (f"This cannot be used: {reason}\n\nThe code has been reset to the original. "
-            + ("Return the whole corrected function in one ```python block." if whole else
+            + ("Write CHANGES again, and then the whole new function with these changes in it, in one ```python block." if whole else
                "Give a corrected full set of edit blocks against the ORIGINAL code, in the same format."))
 
 
