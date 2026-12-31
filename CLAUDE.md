@@ -126,6 +126,7 @@ and the thinking mode in `run_config`.
 | D3 trace walk, offline test (GATE) | done, at GATE; walk not accepted | `git log --grep "^D3:"` | 25 STRONG or WEAK `flip` scripts (8 from D2b, 17 new), one run, no patches. Right function in the top 5: retrieval 16, walk alone 11, retrieval with the walk 17, control with the most-called functions 17. Needed 19 and better than the control. Nothing in the pipeline changed. See `results/d3/notes.md` |
 | P0 against P1, prompt size on patches (GATE) | done, at GATE; back to `HARNESS_FILL=0` | `git log --grep "^P0P1:"` | 40 dev issues (`data/dev40.json`), full pipeline, ornith9b, one run each. Officially resolved: P0 (`0`) 9/40, P1 (`merge`) 6/40; only P0 5, only P1 2. Wrong patches our tests accepted: 11 and 18. The rule needed P1 to resolve at least as many. See `results/p0p1/notes.md` |
 | D4 patch in steps (GATE) | done, at GATE; `steps` stays off, no final check | `git log --grep "^D4:"` | Step 1: a change of `got` is not used as a signal. Step 2: practice runs on the 15 `for_d4` issues, no evidence. Officially resolved: current pipeline 5/15, `steps` 3/15, with `flip` 3/15, with `flip` and trail 3/15. Wrong patches our tests accepted: 2, 9, 8, 10. See `results/d4/notes.md` |
+| A1 shell agent instead of the pipeline (GATE) | in progress | `git log --grep "^A1:"` | mini-SWE-agent v3.1.0 with ornith9b, outside the pipeline (`scripts/a1/`). Thinking off, chosen on 2 issues. Next: all 15 `for_d4` issues against the pipeline's 5/15. See `results/a1/` |
 | D5 before/after check | todo | | |
 | D6 final comparison and README | todo | | |
 
@@ -348,3 +349,6 @@ and 6 of the 9 pool issues. The issues that got a correct patch (django-11099, s
 - D4: one round of prompt and code fixes was made after the first practice run of B (`results/d4-p1-b/`, commit 7008cf5). B, C and D in the
   table all ran on commit d3e3eb5. `plan_failed` and the limit of 12 calls ran only in unit tests.
 - The 15 `for_d4` issues have now been read closely.
+- A1 (human decision, 2026-12-31): mini-SWE-agent lies in `~/tools/mini-swe-agent` with its own virtual environment. Rule: 8 or more of the 15
+  `for_d4` issues, the agent becomes the new direction; 6 or 7, repeat on the 40 P0/P1 issues; 5 or fewer, it is not better here. The
+  ban on tool calls in section 1 is about the pipeline; this agent uses its own native tool calls.

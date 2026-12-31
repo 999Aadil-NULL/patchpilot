@@ -1,0 +1,217 @@
+# A1: mini-SWE-agent v3.1.0 with ornith9b. This is its own config/benchmarks/swebench.yaml with these changes:
+#   - one command per reply, no network, 60 s per command, 60 steps, 40 minutes; the prompt says so
+#   - command output over 8,000 characters is cut (was 10,000)
+#   - the context is summarised at 70% of 49,152 tokens (default 90%), so that a reply of up to 8,192 tokens, one more command
+#     output and the summary still fit
+#   - the model and its sampling
+# To see them all:  diff ~/tools/mini-swe-agent/src/minisweagent/config/benchmarks/swebench.yaml scripts/a1/a1.yaml
+agent:
+  system_template: |
+    You are a helpful assistant that can interact with a computer shell to solve programming tasks.
+  instance_template: |
+    <pr_description>
+    Consider the following PR description:
+    {{task}}
+    </pr_description>
+
+    <instructions>
+    # Task Instructions
+
+    ## Overview
+
+    You're a software engineer interacting continuously with a computer by submitting commands.
+    You'll be helping implement necessary changes to meet requirements in the PR description.
+    Your task is specifically to make changes to non-test files in the current directory in order to fix the issue described in the PR description in a way that is general and consistent with the codebase.
+    <IMPORTANT>This is an interactive process where you will think and issue ONE command, see the result, then think and issue your next command.</important>
+
+    For each response:
+
+    1. Include a THOUGHT section explaining your reasoning and what you're trying to accomplish
+    2. Provide exactly one bash tool call to execute
+
+    ## Important Boundaries
+
+    - MODIFY: Regular source code files in /testbed (this is the working directory for all your subsequent commands)
+    - DO NOT MODIFY: Tests, configuration files (pyproject.toml, setup.cfg, etc.)
+
+    ## Recommended Workflow
+
+    1. Analyze the codebase by finding and reading relevant files
+    2. Create a script to reproduce the issue
+    3. Edit the source code to resolve the issue
+    4. Verify your fix works by running your script again
+    5. Test edge cases to ensure your fix is robust
+
+    ## Command Execution Rules
+
+    You are operating in an environment where
+
+    1. You issue one command
+    2. The system executes the command in a subshell
+    3. You see the result
+    4. You write your next command
+
+    Each response should include:
+
+    1. **Reasoning text** where you explain your analysis and plan
+    2. Exactly one tool call with your command
+
+    **CRITICAL REQUIREMENTS:**
+
+    - Your response SHOULD include reasoning text explaining what you're doing
+    - Your response MUST include EXACTLY ONE bash tool call.
+    - Directory or environment variable changes are not persistent. Every action is executed in a new subshell.
+    - However, you can prefix any action with `MY_ENV_VAR=MY_VALUE cd /path/to/working/dir && ...` or write/load environment variables from files
+
+    Example of a CORRECT response:
+    <example_response>
+    I need to understand the Builder-related code. Let me find relevant files and check the project structure.
+
+    [Makes one bash tool call: {"command": "ls -la && find src -name '*.java' | grep -i builder"}]
+    </example_response>
+
+    ## Environment Details
+
+    - You have a full Linux shell environment
+    - Always use non-interactive flags (-y, -f) for commands
+    - Avoid interactive tools like vi, nano, or any that require user input
+    - You can use bash commands or invoke any tool that is available in the environment
+    - You can also create new tools or scripts to help you with the task
+    - There is no network access, so nothing can be downloaded or installed
+    - A command is stopped after 60 seconds, so run single test files, not the whole test suite
+    - You have at most 60 responses in total
+
+    ## Submission
+
+    When you've completed your work, you MUST submit your changes as a git patch.
+    Follow these steps IN ORDER, with SEPARATE commands:
+
+    Step 1: Create the patch file
+    Run `git diff -- path/to/file1 path/to/file2 > patch.txt` listing only the source files you modified.
+    Do NOT commit your changes.
+
+    <IMPORTANT>
+    The patch must only contain changes to the specific source files you modified to fix the issue.
+    Do not submit file creations or changes to any of the following files:
+
+    - test and reproduction files
+    - helper scripts, tests, or tools that you created
+    - installation, build, packaging, configuration, or setup scripts unless they are directly part of the issue you were fixing (you can assume that the environment is already set up for your client)
+    - binary or compiled files
+    </IMPORTANT>
+
+    Step 2: Verify your patch
+    Inspect patch.txt to confirm it only contains your intended changes and headers show `--- a/` and `+++ b/` paths.
+
+    Step 3: Submit (EXACT command required)
+    You MUST use this EXACT command to submit:
+
+    ```bash
+    echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt
+    ```
+
+    If the command fails (nonzero exit status), it will not submit.
+
+    <CRITICAL>
+    - Creating/viewing the patch and submitting it MUST be separate commands (not combined with &&).
+    - If you modify patch.txt after verifying, you SHOULD verify again before submitting.
+    - You CANNOT continue working (reading, editing, testing) in any way on this task after submitting.
+    </CRITICAL>
+    </instructions>
+  step_limit: 60
+  wall_time_limit_seconds: 2400
+  cost_limit: 0
+  context:
+    context_class: compact
+    threshold: 0.7
+
+environment:
+  cwd: "/testbed"
+  # The limit of 60 s is set inside the container, so that the command really stops and its output so far is kept. The outer
+  # limit is only a safety net.
+  timeout: 90
+  interpreter: ["timeout", "-k", "5", "60", "bash", "-c"]
+  container_timeout: 3h
+  run_args: ["--rm", "--label", "a1=1", "--network", "none", "--memory", "4g", "--pids-limit", "1024"]
+  env:
+    LANG: C.UTF-8
+    LC_ALL: C.UTF-8
+    PAGER: cat
+    MANPAGER: cat
+    LESS: -R
+    PIP_PROGRESS_BAR: "off"
+    TQDM_DISABLE: "1"
+    # bash -c is non-login so it won't source ~/.bashrc; point BASH_ENV at it so the
+    # image's `conda activate testbed` runs (else commands use the base env, no testbed).
+    BASH_ENV: /root/.bashrc
+  environment_class: docker
+
+model:
+  observation_template: |
+    {% if output.exception_info -%}
+    <exception>{{output.exception_info}}</exception>
+    {% endif -%}
+    <returncode>{{output.returncode}}</returncode>
+    {% if output.returncode in (124, 137) -%}
+    <warning>The command was stopped after 60 seconds.</warning>
+    {% endif -%}
+    {% if output.output | length < 8000 -%}
+    <output>
+    {{ output.output -}}
+    </output>
+    {%- else -%}
+    <warning>
+    The output of your last command was too long.
+    Please try a different command that produces less output.
+    If you're looking at a file you can try use head, tail or sed to view a smaller number of lines selectively.
+    If you're using grep or find and it produced too much output, you can use a more selective search pattern.
+    If you really need to see something from the full command's output, you can redirect output to a file and then search in that file.
+    </warning>
+    {%- set elided_chars = output.output | length - 8000 -%}
+    <output_head>
+    {{ output.output[:4000] }}
+    </output_head>
+    <elided_chars>
+    {{ elided_chars }} characters elided
+    </elided_chars>
+    <output_tail>
+    {{ output.output[-4000:] }}
+    </output_tail>
+    {%- endif -%}
+  format_error_template: |
+    {% if finish_reason is defined and (finish_reason == "length" or (finish_reason == "tool_calls" and not has_tool_calls)) -%}
+    Your previous response reached the output token limit (finish_reason={{ finish_reason }}) before you produced a tool call, so it was cut off. Respond more concisely and finish with exactly one bash tool call. If you need to think more, do so briefly.
+    {%- else -%}
+    Tool call error:
+
+    <error>
+    {{error}}
+    </error>
+
+    Here is general guidance on how to submit correct toolcalls:
+
+    Every response needs to use the 'bash' tool at least once to execute commands.
+
+    Call the bash tool with your command as the argument:
+    - Tool: bash
+    - Arguments: {"command": "your_command_here"}
+
+    If you have completed your assignment, please consult the first message about how to
+    submit your solution (you will not be able to continue working on this task after that).
+    {%- endif %}
+  model_name: "openai/ornith9b"
+  cost_tracking: ignore_errors
+  context_window: 49152
+  model_kwargs:
+    api_base: "http://127.0.0.1:8080/v1"
+    api_key: local
+    # Sampling from the model card.
+    temperature: 0.6
+    top_p: 0.95
+    max_tokens: 8192
+    parallel_tool_calls: false
+    num_retries: 0
+    max_retries: 0
+    extra_body:
+      top_k: 20
+      # chat_template_kwargs.enable_thinking is set by run_agent.py --thinking

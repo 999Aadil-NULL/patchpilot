@@ -679,6 +679,35 @@ README: new diagram, this table, the limits, and the "Ideas behind" and "Methods
 
 ---
 
+## A1. A shell agent instead of the pipeline (human decision, 2026-12-31)
+
+Question: does ornith9b do better as an agent with a shell than in our fixed pipeline? This is an experiment outside the pipeline;
+nothing under `agent/` changes. The agent is mini-SWE-agent v3.1.0 (commit eea7bc9f), unchanged, in its own virtual environment in
+`~/tools/mini-swe-agent`. Our files are in `scripts/a1/`: `a1.yaml` (its own SWE-bench settings with our limits), `run_agent.py` (runs one
+issue, collects the patch), `hide_history.sh`, `export_tasks.py`.
+
+- **Model.** ornith9b on llama-server, 49,152 tokens of context, temperature 0.6, top_p 0.95, top_k 20, native tool calls, one
+  command per reply.
+- **Limits.** 60 steps (model calls, summaries included) and 40 minutes per issue, 60 s per command, 8,192 tokens per reply. Command
+  output over 8,000 characters is cut in the middle. At 70% of the context the agent writes a summary, which replaces the earlier messages.
+- **Integrity.** The agent process reads only a file with issue text and image name. The container has no network. Its git history is
+  one commit; pip's cache is deleted.
+- **The patch.** What the agent submits, if it applies to the original code. Otherwise (limit, error, broken patch) whatever
+  change exists: all changes to existing files, and new Python files in a package that is not a test directory.
+- **Infrastructure.** If the model server or Docker fails, nothing is recorded and the issue runs again.
+
+**Thinking on or off.** Two of the 15 `for_d4` issues, django-11133 and sympy-13043, once with each mode. Fixed before the first run: take
+the mode in which more of the two issues end with a submitted patch that applies, within the limits. On a tie take the one with less
+time. The official grade plays no part.
+**Result: off** (`results/a1/trial.md`). Settings frozen before the 15 issues.
+
+**Decision rule, fixed by the human before any run.** All 15 `for_d4` issues, one run each, graded officially, next to the current
+pipeline's 5/15. 8 or more: the agent becomes the new direction. 6 or 7: repeat on the 40 P0/P1 issues, where the pipeline got 9. 5 or
+fewer: the agent is not better on this hardware. Report also steps, time, limits hit, whether the bug was reproduced before
+the first edit, and the three most common ways it failed.
+
+---
+
 ## Parked
 
 - Weighted code graph (idea 2). Return to it if `wrong_file` stays common after D1.
